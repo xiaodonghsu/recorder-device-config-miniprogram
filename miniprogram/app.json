@@ -3,7 +3,7 @@
     "pages/index/index"
   ],
   "window": {
-    "navigationBarTitleText": "蓝牙录音卡 · 直传WiFi设置",
+    "navigationBarTitleText": "嘉环声枢 - 录音卡设置",
     "navigationBarBackgroundColor": "#12315c",
     "navigationBarTextStyle": "white",
     "backgroundColor": "#f2f5f9",

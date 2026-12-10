@@ -77,6 +77,8 @@ class RecorderBLE {
     this.parsers = {};
     this.onFrame = null;
     this.onLog = null;
+    this.onDisconnect = null;
+    this._stateBound = false;
     this.scanning = false;
     this.scanTimer = null;
     this._notifyBound = false;
@@ -132,6 +134,17 @@ class RecorderBLE {
         if (!this._notifyBound) {
           wx.onBLECharacteristicValueChange(this._handleNotify.bind(this));
           this._notifyBound = true;
+        }
+        if (!this._stateBound && typeof wx.onBLEConnectionStateChange === 'function') {
+          wx.onBLEConnectionStateChange((res) => {
+            if (!res || res.connected === false) {
+              const wasConnected = this.connected;
+              this.connected = false;
+              this.authenticated = false;
+              if (wasConnected && this.onDisconnect) this.onDisconnect(res);
+            }
+          });
+          this._stateBound = true;
         }
         this.scanning = true;
         this.found = {};

@@ -4,6 +4,6 @@ try {
 
 App({
     globalData: {
-        appName: '蓝牙录音卡 · 直传WiFi设置',
+        appName: '嘉环声枢 - 录音卡设置',
     },
 });

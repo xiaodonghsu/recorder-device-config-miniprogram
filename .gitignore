@@ -9,3 +9,7 @@ project.private.config.json
 .DS_Store
 Thumbs.db
 *.log
+
+# WorkBuddy 应用预览卡等会话产物
+.wbapp_*.genie
+.workbuddy/applications.yaml

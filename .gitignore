@@ -13,3 +13,4 @@ Thumbs.db
 # WorkBuddy 应用预览卡等会话产物
 .wbapp_*.genie
 .workbuddy/applications.yaml
+.workbuddy/icons-preview.png

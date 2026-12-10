@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>嘉环声枢 - 录音卡设置 — UI 设计方案</title>
+<style>
+  :root{
+    --navy:#12315c; --navy2:#22538f; --blue-soft:#e8eff8; --blue-line:#dde5ef;
+    --ink:#1a2a44; --muted:#7b8ca3; --bg:#f2f5f9;
+    --green:#1b7a3d; --orange:#a25c00; --red:#b42318;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .doc{max-width:1180px;margin:0 auto;padding:36px 28px 80px}
+  .doc-head{background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 100%);color:#fff;border-radius:22px;padding:34px 38px;box-shadow:0 10px 30px rgba(18,49,92,.18)}
+  .doc-head .eyebrow{font-size:13px;letter-spacing:4px;color:#a9c7ee}
+  .doc-head h1{margin:10px 0 6px;font-size:30px;letter-spacing:.5px}
+  .doc-head p{margin:0;color:#d6e5f7;font-size:14px}
+  .meta{display:flex;gap:14px;flex-wrap:wrap;margin-top:18px}
+  .meta span{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:5px 14px;font-size:12px}
+  h2{font-size:20px;color:var(--navy);margin:38px 0 6px;padding-left:12px;border-left:5px solid var(--navy2)}
+  .lead{color:#5d6f87;font-size:14px;margin:0 0 18px}
+  .panel{background:#fff;border:1px solid var(--blue-line);border-radius:16px;padding:22px 24px;box-shadow:0 6px 20px rgba(18,49,92,.05)}
+  .flow-wrap{overflow-x:auto}
+  .flow{min-width:980px;width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{border:1px solid var(--blue-line);padding:10px 12px;text-align:left;vertical-align:top}
+  th{background:var(--blue-soft);color:var(--navy);font-weight:700;white-space:nowrap}
+  td:first-child{white-space:nowrap;color:var(--navy2);font-weight:600}
+  .ok{color:var(--green);font-weight:700}
+  .screens{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+  .screen-col{flex:1 1 320px;min-width:300px;max-width:380px}
+  .screen-label{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px;font-weight:700;color:var(--navy)}
+  .screen-label i{width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;font-style:normal;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .phone{position:relative;width:100%;height:660px;border:10px solid #1c2434;border-radius:38px;overflow:hidden;background:var(--bg);box-shadow:0 14px 34px rgba(15,30,55,.22)}
+  .phone:before{content:"";position:absolute;z-index:20;top:0;left:50%;transform:translateX(-50%);width:96px;height:20px;background:#1c2434;border-radius:0 0 14px 14px}
+  .statusbar{position:relative;z-index:10;height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:11px;color:#fff;background:transparent}
+  .appbar{position:relative;z-index:10;height:46px;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--navy);font-size:15px;font-weight:600}
+  .phone-body{height:calc(100% - 76px);overflow-y:auto;padding:14px 14px 10px}
+  .phone-body::-webkit-scrollbar{width:0}
+  .search-screen{position:absolute;inset:0;background:linear-gradient(160deg,#12315c 0%,#22538f 62%,#2f63a5 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 24px;text-align:center}
+  .radar{position:relative;width:190px;height:190px;margin-bottom:34px}
+  .ring{position:absolute;top:50%;left:50%;border:1.5px solid rgba(255,255,255,.5);border-radius:50%;transform:translate(-50%,-50%) scale(.35);animation:radar 2.8s ease-out infinite}
+  .ring.r2{animation-delay:.9s}.ring.r3{animation-delay:1.8s}
+  @keyframes radar{0%{transform:translate(-50%,-50%) scale(.35);opacity:0}18%{opacity:.9}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+  .radar-core{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:104px;height:104px;border-radius:50%;overflow:hidden;background:#0d2b63;border:2px solid rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;box-shadow:0 0 36px rgba(120,180,255,.45)}
+  .radar-core img{width:100%;height:100%;object-fit:cover;display:block}
+  .search-title{font-size:21px;font-weight:700;letter-spacing:1px}
+  .search-sub{margin-top:8px;font-size:13px;color:#cfe0f5}
+  .search-progress{margin-top:26px;font-size:12px;color:#a9c7ee;display:flex;align-items:center;gap:8px}
+  .search-progress .blink{width:7px;height:7px;border-radius:50%;background:#8fd3a6;animation:blink 1.2s infinite}
+  @keyframes blink{50%{opacity:.2}}
+  .search-hint{position:absolute;bottom:46px;font-size:11px;color:#9fbde4;line-height:1.7;padding:0 20px}
+  .m-card{background:#fff;border:1px solid var(--blue-line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .m-card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .m-card-head b{font-size:14px;color:var(--navy)}
+  .m-card-head span{font-size:10px;color:var(--muted)}
+  .pill{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
+  .pill.on{background:#e6f4ea;color:var(--green)}
+  .pill.off{background:#fdeaea;color:var(--red)}
+  .pill.wait{background:#fff4e0;color:var(--orange)}
+  .dev-top{display:flex;align-items:flex-start;justify-content:space-between}
+  .dev-name{font-size:18px;font-weight:700;color:var(--navy)}
+  .dev-sub{margin-top:2px;font-size:11px;color:var(--muted)}
+  .auth-line{margin-top:12px;padding-top:10px;border-top:1px dashed var(--blue-line);font-size:11px;color:#5d6f87;display:flex;align-items:center;gap:8px}
+  .auth-tag{background:var(--blue-soft);color:var(--navy2);border-radius:6px;padding:2px 8px;font-weight:700;font-size:10px}
+  .auth-tag.green{background:#e6f4ea;color:var(--green)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 8px}
+  .g-item label{display:block;font-size:10px;color:var(--muted)}
+  .g-item div{margin-top:3px;font-size:15px;font-weight:700;color:var(--ink)}
+  .g-item div.sm{font-size:11px;font-weight:500;line-height:1.4;word-break:break-all}
+  .g-item.full{grid-column:1/-1}
+  .wifi-row{display:flex;align-items:center;justify-content:space-between}
+  .wifi-row label{font-size:10px;color:var(--muted)}
+  .wifi-ssid{font-size:17px;font-weight:700;color:var(--navy);margin-top:3px}
+  .wifi-time{margin-top:10px;font-size:10px;color:var(--muted)}
+  /* 设备状态：图标 + 信息，横向一排 */
+  .status-strip{display:flex;justify-content:space-between;align-items:flex-start;gap:2px}
+  .status-cell{flex:1;min-width:0;text-align:center}
+  .status-cell .ico{width:26px;height:26px;margin:0 auto 4px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:var(--blue-soft)}
+  .status-cell .ico svg{width:15px;height:15px;stroke:var(--navy2)}
+  .status-cell .val{font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .status-cell .val.sm{font-size:11px}
+  .status-cell .lbl{margin-top:2px;font-size:9px;color:var(--muted);white-space:nowrap}
+  /* WiFi 卡片：状态 + 操作按钮 */
+  .wifi-card-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .wifi-card-main{display:flex;align-items:center;gap:8px;min-width:0}
+  .wifi-state-txt{font-size:14px;font-weight:700;color:var(--ink);white-space:nowrap}
+  .wifi-state-txt.on{color:var(--green)}
+  .wifi-state-txt.off{color:var(--orange)}
+  .wifi-ssid-inline{font-size:13px;color:var(--navy);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mini-btn{flex:none;padding:6px 16px;border:1rpx solid var(--navy);border:1px solid var(--navy);border-radius:8px;background:#fff;color:var(--navy);font-size:12px;font-weight:600;cursor:pointer}
+  .mini-btn.solid{background:var(--navy);color:#fff}
+  .bottom-bar{height:62px;background:#fff;border-top:1px solid var(--blue-line);display:flex;align-items:center;padding:0 14px}
+  .primary{width:100%;height:42px;border:0;border-radius:11px;background:var(--navy);color:#fff;font-size:15px;font-weight:600;letter-spacing:1px;cursor:pointer}
+  .primary:active{background:var(--navy2)}
+  .mask{position:absolute;z-index:30;inset:0;background:rgba(8,24,46,.55);display:flex;align-items:flex-end}
+  .sheet{width:100%;max-height:88%;overflow-y:auto;background:#fff;border-radius:20px 20px 0 0;padding:16px 16px 24px}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .sheet-head b{font-size:15px;color:var(--navy)}
+  .sheet-head span{font-size:12px;color:var(--navy2)}
+  .f-label{display:block;margin:12px 0 6px;font-size:11px;color:#46607e;font-weight:600}
+  .f-input{width:100%;height:38px;border:1px solid var(--blue-line);border-radius:9px;background:#f8fafc;padding:0 10px;font-size:13px;color:var(--ink);display:flex;align-items:center}
+  .f-input.with-btn{justify-content:space-between}
+  .f-input .ghost{font-size:11px;color:var(--navy2)}
+  .f-hint{margin-top:6px;font-size:10px;color:var(--navy2)}
+  .cached{margin-top:14px;padding-top:10px;border-top:1px solid var(--blue-line)}
+  .cached .label{font-size:10px;color:var(--muted)}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .tags span{background:var(--blue-soft);color:var(--navy2);border-radius:999px;padding:4px 10px;font-size:10px}
+  .sheet-note{margin-top:10px;font-size:10px;color:var(--muted);line-height:1.7;border-left:3px solid var(--blue-line);padding-left:8px}
+  .changes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .change{background:#fff;border:1px solid var(--blue-line);border-radius:14px;padding:16px 18px}
+  .change h3{margin:0 0 8px;font-size:14px;color:var(--navy)}
+  .change ul{margin:0;padding-left:18px;font-size:12.5px;color:#5d6f87}
+  .change li{margin:5px 0}
+  .del{text-decoration:line-through;color:#a9b6c6}
+  .qbox{background:#fffaf0;border:1px solid #f0dcae;border-radius:14px;padding:16px 20px;font-size:13px;color:#6d5724}
+  .qbox ol{margin:8px 0 0;padding-left:20px}
+  .qbox li{margin:6px 0}
+  @media print{
+    body{background:#fff}.doc{max-width:none;padding:0}
+    .doc-head,.panel,.m-card,.phone{box-shadow:none}
+    .ring{animation:none}.blink{animation:none}
+    .screens{break-inside:avoid}.screen-col{break-inside:avoid;max-width:33%}
+  }
+</style>
+</head>
+<body>
+<div class="doc">
+
+  <header class="doc-head">
+    <div class="eyebrow">UI DESIGN PROPOSAL</div>
+    <h1>嘉环声枢 - 录音卡设置</h1>
+    <p>极简化改造设计方案 — 启动即搜索连接、自动巡检、断开自动回搜索、双入口同一设置页</p>
+    <div class="meta">
+      <span>版本 v5 · 待确认</span><span>平台：微信小程序（原生）</span><span>日期：2026-12-10</span><span>基于现有 pages/index 改造</span>
+    </div>
+  </header>
+
+  <h2>一、状态流转设计</h2>
+  <p class="lead">启动后全程自动，用户唯一需要操作的是点击「设置直传 WiFi」。搜索动图持续显示，直到成功建立连接为止。</p>
+  <div class="panel flow-wrap">
+    <svg class="flow" viewBox="0 0 1080 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="应用状态流转图">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#22538f"/>
+        </marker>
+        <marker id="arrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#b42318"/>
+        </marker>
+      </defs>
+      <!-- 主流程 -->
+      <g font-family="PingFang SC, Microsoft YaHei, sans-serif">
+        <rect x="20" y="52" width="120" height="66" rx="12" fill="#12315c"/>
+        <text x="80" y="82" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">程序启动</text>
+        <text x="80" y="102" fill="#a9c7ee" font-size="11" text-anchor="middle">onLoad</text>
+
+        <line x1="140" y1="85" x2="180" y2="85" stroke="#22538f" stroke-width="2" marker-end="url(#arr)"/>
+        <rect x="184" y="52" width="160" height="66" rx="12" fill="#fff" stroke="#22538f" stroke-width="2"/>
+        <text x="264" y="78" fill="#12315c" font-size="14" font-weight="700" text-anchor="middle">自动搜索设备</text>
+        <text x="264" y="99" fill="#5d6f87" font-size="11" text-anchor="middle">屏幕中央雷达动图</text>
+
+        <line x1="344" y1="85" x2="384" y2="85" stroke="#22538f" stroke-width="2" marker-end="url(#arr)"/>
+        <rect x="388" y="52" width="170" height="66" rx="12" fill="#fff" stroke="#22538f" stroke-width="2"/>
+        <text x="473" y="78" fill="#12315c" font-size="14" font-weight="700" text-anchor="middle">自动连接</text>
+        <text x="473" y="99" fill="#5d6f87" font-size="11" text-anchor="middle">第一个配对/匹配设备</text>
+
+        <line x1="558" y1="85" x2="598" y2="85" stroke="#22538f" stroke-width="2" marker-end="url(#arr)"/>
+        <rect x="602" y="52" width="140" height="66" rx="12" fill="#fff" stroke="#22538f" stroke-width="2"/>
+        <text x="672" y="78" fill="#12315c" font-size="14" font-weight="700" text-anchor="middle">设备前缀判断</text>
+        <text x="672" y="99" fill="#5d6f87" font-size="11" text-anchor="middle">name.startsWith</text>
+
+        <line x1="742" y1="85" x2="782" y2="85" stroke="#22538f" stroke-width="2" marker-end="url(#arr)"/>
+        <rect x="786" y="28" width="150" height="50" rx="10" fill="#e8f5ec" stroke="#1b7a3d" stroke-width="1.5"/>
+        <text x="861" y="50" fill="#1b7a3d" font-size="13" font-weight="700" text-anchor="middle">L09 → 不授权</text>
+        <text x="861" y="67" fill="#1b7a3d" font-size="10" text-anchor="middle">直接读取状态</text>
+        <rect x="786" y="98" width="150" height="50" rx="10" fill="#fff4e0" stroke="#a25c00" stroke-width="1.5"/>
+        <text x="861" y="120" fill="#a25c00" font-size="13" font-weight="700" text-anchor="middle">其他 → 执行授权</text>
+        <text x="861" y="137" fill="#a25c00" font-size="10" text-anchor="middle">AuthKey 校验</text>
+
+        <!-- 汇合 -->
+        <path d="M 936 53 L 976 53 L 976 85 L 1000 85" stroke="#22538f" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+        <path d="M 936 123 L 976 123 L 976 85" stroke="#22538f" stroke-width="2" fill="none"/>
+        <rect x="1004" y="52" width="60" height="66" rx="12" fill="#12315c"/>
+        <text x="1034" y="82" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">连接</text>
+        <text x="1034" y="101" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">成功</text>
+
+        <!-- 第二行 -->
+        <path d="M 1034 118 L 1034 178 L 934 178" stroke="#22538f" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+        <rect x="724" y="150" width="206" height="56" rx="12" fill="#fff" stroke="#22538f" stroke-width="2"/>
+        <text x="827" y="172" fill="#12315c" font-size="13" font-weight="700" text-anchor="middle">已连接主界面</text>
+        <text x="827" y="191" fill="#5d6f87" font-size="11" text-anchor="middle">显示设备名 · 状态与 WiFi 均 5s 轮询</text>
+
+        <line x1="724" y1="178" x2="684" y2="178" stroke="#22538f" stroke-width="2" marker-end="url(#arr)"/>
+        <rect x="514" y="150" width="166" height="56" rx="12" fill="#12315c"/>
+        <text x="597" y="172" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">唯一按钮</text>
+        <text x="597" y="191" fill="#a9c7ee" font-size="11" text-anchor="middle">设置直传 WiFi</text>
+
+        <line x1="514" y1="178" x2="474" y2="178" stroke="#22538f" stroke-width="2" marker-end="url(#arr)"/>
+        <rect x="276" y="150" width="194" height="56" rx="12" fill="#fff" stroke="#22538f" stroke-width="2"/>
+        <text x="373" y="172" fill="#12315c" font-size="13" font-weight="700" text-anchor="middle">设置面板（弹层）</text>
+        <text x="373" y="191" fill="#5d6f87" font-size="11" text-anchor="middle">SSID / 密码 / 下发并验证</text>
+
+        <path d="M 276 178 L 236 178 L 236 232 L 264 232" stroke="#22538f" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+        <rect x="268" y="208" width="180" height="48" rx="12" fill="#e8f5ec" stroke="#1b7a3d" stroke-width="1.5"/>
+        <text x="358" y="237" fill="#1b7a3d" font-size="12" font-weight="700" text-anchor="middle">下发后 3s / 9s 自动复查</text>
+
+        <rect x="20" y="204" width="228" height="56" rx="12" fill="#fff8ea" stroke="#e6c27a" stroke-width="1.5"/>
+        <text x="134" y="226" fill="#a25c00" font-size="12" font-weight="700" text-anchor="middle">未搜索到 / 连接失败</text>
+        <text x="134" y="245" fill="#a25c00" font-size="11" text-anchor="middle">保持动图，自动重试，无按钮</text>
+
+        <!-- 设备断开 → 自动返回搜索页（红色回流） -->
+        <path d="M 724 178 L 690 178 L 690 300 L 264 300 L 264 122" stroke="#b42318" stroke-width="2" stroke-dasharray="7 5" fill="none" marker-end="url(#arrRed)"/>
+        <rect x="360" y="285" width="240" height="30" rx="8" fill="#fdeaea" stroke="#b42318" stroke-width="1"/>
+        <text x="480" y="305" fill="#b42318" font-size="12" font-weight="700" text-anchor="middle">设备断开连接 → 自动返回搜索页面</text>
+
+        <text x="540" y="340" fill="#7b8ca3" font-size="11" text-anchor="middle">说明：搜索动图从启动显示到「连接成功」；连接成功后进入主界面；一旦断开（含主动/被动）立即回到搜索页重新自动连接。</text>
+      </g>
+    </svg>
+  </div>
+
+  <h2>二、界面设计稿</h2>
+  <p class="lead">三张稿对应：① 搜索 / 连接中　② 已连接（主界面）　③ 设置界面。动图在稿 ① 中以动画呈现（非静态截图）。</p>
+
+  <div class="screens">
+
+    <!-- 屏 1 -->
+    <div class="screen-col">
+      <div class="screen-label"><i>1</i>搜索 / 连接中（启动默认态）</div>
+      <div class="phone">
+        <div class="search-screen">
+          <div class="statusbar"><span></span><span></span></div>
+          <div class="radar">
+            <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+            <div class="radar-core">
+              <img src="data:image/webp;base64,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" alt="录音卡图标" />
+            </div>
+          </div>
+          <div class="search-title">正在搜索录音卡…</div>
+          <div class="search-hint">请确保录音卡已开机<br />且未被其他手机连接</div>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:12px;padding:12px 14px;font-size:12px;color:#5d6f87">
+        <b style="color:#12315c">交互说明</b><br />
+        · 无按钮、无设备列表、无计时/倒计时，全屏只有动图与标题。<br />
+        · 雷达中心使用 background.png 图标（位于「正在搜索录音卡…」上方）。<br />
+        · 已清除「将自动连接第一个配对设备」描述及所有时间显示。<br />
+        · 未发现设备或连接失败时保持动图并自动循环重试。<br />
+        · <b style="color:#b42318">设备断开后自动回到本页</b>，重新搜索连接。
+      </div>
+    </div>
+
+    <!-- 屏 2 -->
+    <div class="screen-col">
+      <div class="screen-label"><i>2</i>已连接 · 主界面</div>
+      <div class="phone">
+        <div class="statusbar on-navy" style="background:#12315c"><span>20:05</span><span>●●●  ▰</span></div>
+        <div class="appbar">嘉环声枢 - 录音卡设置</div>
+        <div class="phone-body">
+
+          <div class="m-card">
+            <div class="dev-top">
+              <div>
+                <div class="dev-name">L09-2409A132</div>
+                <div class="dev-sub">SN：L09A240900132</div>
+                <div class="dev-sub">固件版本：v1.2.6</div>
+              </div>
+              <span class="pill on">已连接</span>
+            </div>
+          </div>
+
+          <div class="m-card">
+            <div class="m-card-head"><b>设备状态</b><span></span></div>
+            <div class="status-strip">
+              <div class="status-cell"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10v4"/><path d="M6 10h8v4H6z" fill="currentColor" stroke="none"/></svg></div><div class="val">78%</div><div class="lbl">电量</div></div>
+              <div class="status-cell"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></div><div class="val sm">26.4G</div><div class="lbl">容量</div></div>
+              <div class="status-cell"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div><div class="val">未录</div><div class="lbl">录音</div></div>
+              <div class="status-cell"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#fff"/><circle cx="15" cy="12" r="2" fill="#fff"/><circle cx="8" cy="18" r="2" fill="#fff"/></svg></div><div class="val">中</div><div class="lbl">增益</div></div>
+            </div>
+          </div>
+
+          <div class="m-card">
+            <div class="m-card-head"><b>直传 WiFi 状态</b><span></span></div>
+            <div class="wifi-card-line">
+              <div class="wifi-card-main">
+                <span class="wifi-state-txt on">已连接</span>
+                <span class="wifi-ssid-inline">Studio-2.4G</span>
+              </div>
+              <button class="mini-btn">更改</button>
+            </div>
+          </div>
+
+          <div class="m-card" style="border-style:dashed;background:#fffdf7">
+            <div class="wifi-card-line">
+              <div class="wifi-card-main"><span class="wifi-state-txt off">未连接</span><span class="device-meta" style="margin:0">（状态切换时样式）</span></div>
+              <button class="mini-btn solid">设置</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+      <div class="panel" style="margin-top:12px;padding:12px 14px;font-size:12px;color:#5d6f87">
+        <b style="color:#12315c">交互说明</b><br />
+        · 设备名称置顶，<b>SN、固件版本移到设备名下方</b>，仅连接后读取一次。<br />
+        · <b>已去掉「免授权」描述</b>（授权逻辑仍按 L09 前缀自动判断，但界面不展示）。<br />
+        · 设备状态卡改为<b>一排图标+信息</b>，仅 4 项：电量 / 容量 / 录音 / 增益。<br />
+        · 这 4 项 + 直传 WiFi 状态统一按 <b>5s</b> 刷新一次；界面不显示刷新提示与更新时间。<br />
+        · WiFi 用一张卡片：已连接显示「已连接 xxxxx [更改]」，未连接显示「未连接 [设置]」。<br />
+        · 「更改」与「设置」指向<b>同一个</b>设置界面（屏 ③）。
+      </div>
+    </div>
+
+    <!-- 屏 3 -->
+    <div class="screen-col">
+      <div class="screen-label"><i>3</i>设置界面（点「更改」或「设置」进入，同一页）</div>
+      <div class="phone">
+        <div class="statusbar on-navy" style="background:#12315c"><span></span><span></span></div>
+        <div class="appbar">嘉环声枢 - 录音卡设置</div>
+        <div class="phone-body">
+          <div class="m-card"><div class="dev-top"><div><div class="dev-name">L09-2409A132</div><div class="dev-sub">SN：L09A240900132</div><div class="dev-sub">固件版本：v1.2.6</div></div><span class="pill on">已连接</span></div></div>
+          <div class="m-card" style="opacity:.45"><div class="m-card-head"><b>直传 WiFi 状态</b></div><div class="wifi-card-line"><span class="wifi-state-txt on">已连接 Studio-2.4G</span><button class="mini-btn">更改</button></div></div>
+        </div>
+
+        <div class="mask">
+          <div class="sheet">
+            <div class="sheet-head"><b>设置直传 WiFi</b><span>关闭 ×</span></div>
+
+            <label class="f-label">WiFi 名称（SSID）</label>
+            <div class="f-input with-btn"><span>Studio-2.4G</span><span class="ghost">选择 SSID ›</span></div>
+
+            <label class="f-label">密码</label>
+            <div class="f-input">••••••••</div>
+            <div class="f-hint">已从本地缓存读取密码</div>
+
+            <div class="cached">
+              <div class="label">已缓存的 SSID</div>
+              <div class="tags"><span>Studio-2.4G</span><span>Home-2.4G</span></div>
+            </div>
+
+            <button class="primary" style="margin-top:18px">下发并验证连接</button>
+            <div class="sheet-note">
+              · 已隐藏「验证通过后缓存密码到本地及云端」勾选项<br />
+              · 点击「选择 SSID」沿用现有 WiFi 列表弹层<br />
+              · 下发后 3s / 9s 自动复查连接状态
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:12px;padding:12px 14px;font-size:12px;color:#5d6f87">
+        <b style="color:#12315c">交互说明</b><br />
+        · WiFi 卡片的「更改」（已连接时）与「设置」（未连接时）打开<b>同一个</b>设置界面。<br />
+        · 复用现有设置表单，改为底部弹层，关闭后回到屏 ②。<br />
+        · 面板内保留必要的「下发并验证」与「选择 SSID」。<br />
+        · 缓存密码勾选项从界面移除（内部仍保留本地缓存用于免输密码）。
+      </div>
+    </div>
+
+  </div>
+
+  <h2>三、需求对照表</h2>
+  <div class="panel">
+    <table>
+      <thead><tr><th>需求</th><th>设计方案</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td>启动自动搜索</td><td>onLoad 中直接调用扫描，无需点击；持续循环直到连接成功</td><td class="ok">已覆盖</td></tr>
+        <tr><td>自动连接第一个配对设备</td><td>扫描结果按匹配规则（AE20 服务 / L09·CB08·QS668·CAC10 前缀）过滤，连接第 1 个</td><td class="ok">已覆盖</td></tr>
+        <tr><td>L09 不授权，其他授权</td><td>连接成功后读取 deviceName，前缀为 L09 则跳过 AuthKey；其余自动授权</td><td class="ok">已覆盖</td></tr>
+        <tr><td>搜索动图</td><td>全屏海军蓝渐变 + 三层雷达波纹 + 中心使用 background.png 图标，文案「正在搜索录音卡…」在图标下方</td><td class="ok">已覆盖</td></tr>
+        <tr><td>搜索页清除时间/描述</td><td>移除计时、倒计时与「将自动连接第一个配对设备」描述，仅留动图与标题</td><td class="ok">已覆盖</td></tr>
+        <tr><td>断开自动返回搜索页</td><td>监听 BLE 连接断开（主动/被动/异常），立即回到搜索动图页并重新自动连接（流程图中红色虚线）</td><td class="ok">已覆盖</td></tr>
+        <tr><td>连接后显示设备名称</td><td>主界面顶部卡片大字显示设备名与连接时间</td><td class="ok">已覆盖</td></tr>
+        <tr><td>设备状态一排图标+信息</td><td>仅保留 电量/容量/录音/增益 共 4 项横向一排；SN、固件版本移到设备卡片</td><td class="ok">已覆盖</td></tr>
+        <tr><td>SN / 固件版本读取时机</td><td>仅在连接成功后读取一次，不参与 5s 轮询</td><td class="ok">已覆盖</td></tr>
+        <tr><td>去掉免授权描述</td><td>设备卡片移除「免授权 / 已授权」文字，授权逻辑仍按 L09 前缀自动执行</td><td class="ok">已覆盖</td></tr>
+        <tr><td>WiFi 状态一张卡片</td><td>已连接：「已连接 xxxxx [更改]」；未连接：「未连接 [设置]」</td><td class="ok">已覆盖</td></tr>
+        <tr><td>更改与设置同一界面</td><td>两个入口均打开同一个设置界面（底部弹层）</td><td class="ok">已覆盖</td></tr>
+        <tr><td>自动获取状态 / WiFi</td><td>连接成功后立即各拉取一次，随后进入定时轮询</td><td class="ok">已覆盖</td></tr>
+        <tr><td>轮询 5s（不显示刷新提示）</td><td>电量/容量/增益/录音状态 + 直传 WiFi 状态统一 5s 刷新一次；SN、固件版本只在连接后读一次；界面不显示刷新提示与更新时间</td><td class="ok">已覆盖</td></tr>
+        <tr><td>隐藏缓存密码勾选项</td><td>界面移除该行；内部本地缓存保留用于自动填充密码</td><td class="ok">已覆盖</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>四、本次界面精简清单</h2>
+  <div class="changes">
+    <div class="change">
+      <h3>移除（主界面）</h3>
+      <ul>
+        <li><span class="del">Hero 大标题区</span> → 收窄为顶部导航条</li>
+        <li><span class="del">搜索按钮 / 设备列表</span> → 自动搜索连接</li>
+        <li><span class="del">自动授权开关</span> → 按前缀自动判断</li>
+        <li><span class="del">AuthKey 输入框 / 重新授权</span> → 后台自动完成</li>
+        <li><span class="del">断开按钮</span> → 移除</li>
+        <li><span class="del">立即刷新 / 复位配置</span> → 5s 自动轮询</li>
+        <li><span class="del">通信日志卡片</span> → 移除</li>
+        <li><span class="del">缓存密码勾选行</span> → 隐藏</li>
+      </ul>
+    </div>
+    <div class="change">
+      <h3>保留 / 调整</h3>
+      <ul>
+        <li>设备状态 4 项：电量/容量/录音/增益，「图标 + 信息」横向一排</li>
+        <li>SN、固件版本移到设备卡片（设备名下），仅连接后读取一次</li>
+        <li>设备状态卡不再显示 SN、固件号</li>
+        <li>移除「免授权」描述、连接时间、「每 5s 自动刷新」与「最近检测」时间行</li>
+        <li>WiFi 单卡片：已连接 [更改] / 未连接 [设置]，均进同一设置页</li>
+        <li>设置表单：SSID 输入 / 选择 SSID / 密码 / 下发并验证</li>
+        <li>轮询间隔统一为 <b>5s</b></li>
+        <li>下发后 3s / 9s 复查连接状态（沿用现有逻辑）</li>
+        <li>配色维持海军蓝 #12315c → #22538f</li>
+      </ul>
+    </div>
+    <div class="change">
+      <h3>新增</h3>
+      <ul>
+        <li>全屏搜索动图（雷达波纹 + background.png 图标），无时间/描述</li>
+        <li>L09 前缀自动跳过授权（界面不展示授权标识）</li>
+        <li>断开连接自动返回搜索页并重连</li>
+        <li>WiFi 卡片「更改/设置」双入口 → 同一设置页</li>
+        <li>设置面板改为底部弹层</li>
+        <li>失败自动重试（不打断用户）</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>五、待确认问题</h2>
+  <div class="qbox">
+    <b>以下按默认假设设计，请确认或指出调整：</b>
+    <ol>
+      <li>「配对设备」按现有 <b>匹配规则</b>理解（AE20 服务 或 L09/CB08/QS668/CAC10 前缀），连接匹配到的第 1 个；若需按微信「已配对」列表筛选，请说明。</li>
+      <li>搜索失败时设计为<b>无限自动重试</b>（不弹窗、无按钮）；如需「N 秒后提示并停止」请说明。</li>
+      <li>「断开自动返回搜索页」按 <b>BLE 连接断开事件</b>触发（含主动断开、信号丢失、异常断开）；重连仍取第 1 个匹配设备。</li>
+      <li>缓存密码勾选项仅从<b>界面隐藏</b>，本地缓存仍用于自动填充；如需连云端缓存一并停用，请说明。</li>
+      <li>background.png 已裁成圆形置于雷达中心（文案在其下方）；如需改为完整方图放文案上方，请说明。</li>
+      <li>SN、固件版本在<b>连接成功时各读取一次</b>；断线重连会重新读取，符合「只在连接上后更新一次」。</li>
+      <li>通信日志卡片已移除；如需保留排障入口，可在设置页内加「查看日志」，请说明。</li>
+    </ol>
+  </div>
+
+</div>
+</body>
+</html>

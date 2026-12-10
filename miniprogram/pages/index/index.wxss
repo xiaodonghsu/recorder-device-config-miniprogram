@@ -1,0 +1,222 @@
+.device-name {
+    color: #1a2a44;
+    font-size: 28rpx;
+    font-weight: 600;
+}
+
+.device-meta {
+    margin-top: 6rpx;
+    color: #7b8ca3;
+    font-size: 23rpx;
+}
+
+.device-list {
+    margin-top: 20rpx;
+}
+
+.device-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22rpx 0;
+    border-top: 1rpx solid #edf1f6;
+}
+
+.device-main {
+    display: flex;
+    flex-direction: column;
+}
+
+.arrow {
+    color: #9aabc0;
+    font-size: 40rpx;
+}
+
+.info-grid {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.info-item {
+    box-sizing: border-box;
+    width: 50%;
+    padding: 16rpx 0;
+}
+
+.info-label {
+    display: block;
+    color: #7b8ca3;
+    font-size: 23rpx;
+}
+
+.info-value {
+    display: block;
+    margin-top: 8rpx;
+    color: #12315c;
+    font-size: 32rpx;
+    font-weight: 700;
+}
+
+.info-value.small {
+    font-size: 26rpx;
+    line-height: 1.5;
+    word-break: break-all;
+}
+
+.wifi-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12rpx;
+}
+
+.wifi-ssid {
+    display: block;
+    margin-top: 8rpx;
+    color: #12315c;
+    font-size: 34rpx;
+    font-weight: 700;
+}
+
+.action-row {
+    display: flex;
+    align-items: center;
+    margin-top: 20rpx;
+}
+
+.field-label {
+    display: block;
+    margin: 20rpx 0 10rpx;
+    color: #46607e;
+    font-size: 25rpx;
+}
+
+.field-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 96rpx;
+    padding: 22rpx 24rpx;
+    border: 1rpx solid #dde5ef;
+    border-radius: 12rpx;
+    background: #f8fafc;
+    color: #1a2a44;
+    font-size: 30rpx;
+    line-height: 48rpx;
+}
+
+.auth-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 18rpx;
+}
+
+.auth-input {
+    width: auto;
+    flex: 1;
+    min-width: 320rpx;
+    min-height: 76rpx;
+    padding: 14rpx 18rpx;
+    font-size: 24rpx;
+    line-height: 40rpx;
+}
+
+.auth-text {
+    width: 100%;
+    margin-top: 8rpx;
+    color: #22538f;
+    font-size: 23rpx;
+}
+
+.auth-toggle {
+    margin: 10rpx 0 0;
+}
+
+.password-hint {
+    display: block;
+    margin-top: 10rpx;
+    color: #22538f;
+    font-size: 23rpx;
+}
+
+.cache-row {
+    margin: 24rpx 0;
+}
+
+.checkbox {
+    display: flex;
+    width: 34rpx;
+    height: 34rpx;
+    margin-right: 14rpx;
+    align-items: center;
+    border: 2rpx solid #b8c6d8;
+    border-radius: 8rpx;
+    color: #ffffff;
+    font-size: 24rpx;
+    justify-content: center;
+}
+
+.checkbox.checked {
+    border-color: #12315c;
+    background: #12315c;
+}
+
+.cache-label {
+    color: #46607e;
+    font-size: 25rpx;
+}
+
+.cached-block {
+    margin-top: 28rpx;
+    padding-top: 12rpx;
+    border-top: 1rpx solid #edf1f6;
+}
+
+.tag-row {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.tag {
+    margin: 0 14rpx 14rpx 0;
+    padding: 10rpx 20rpx;
+    border-radius: 999rpx;
+    background: #e8eff8;
+    color: #22538f;
+    font-size: 24rpx;
+}
+
+.log-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.log-line {
+    padding: 10rpx 0;
+    border-bottom: 1rpx solid #f1f4f8;
+    color: #5d6f87;
+    font-size: 23rpx;
+    line-height: 1.5;
+}
+
+.mask {
+    position: fixed;
+    z-index: 100;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: flex-end;
+    background: rgba(8, 24, 46, 0.55);
+}
+
+.sheet {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: 72vh;
+    padding: 32rpx 28rpx 48rpx;
+    border-radius: 28rpx 28rpx 0 0;
+    background: #ffffff;
+    overflow-y: auto;
+}

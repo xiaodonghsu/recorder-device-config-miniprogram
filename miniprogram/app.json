@@ -1,0 +1,20 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "蓝牙录音卡 · 直传WiFi设置",
+    "navigationBarBackgroundColor": "#12315c",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f2f5f9",
+    "backgroundTextStyle": "light"
+  },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于扫描附近蓝牙设备和 WiFi"
+    }
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

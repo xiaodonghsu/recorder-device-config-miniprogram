@@ -1,0 +1,174 @@
+<view class="page">
+  <view class="hero">
+    <text class="hero-eyebrow">RECORDER · WIFI DIRECT</text>
+    <text class="hero-title">蓝牙录音卡 · 直传WiFi设置</text>
+    <text class="hero-subtitle">搜索连接录音卡，自动巡检设备状态，配置并验证直传 WiFi</text>
+  </view>
+
+  <!-- 连接状态 -->
+  <view class="card">
+    <view class="section-head">
+      <text class="section-title">1 · 蓝牙连接</text>
+      <text class="pill {{connectionState === 'connected' ? 'pill-on' : (connectionState === 'connecting' || scanning ? 'pill-wait' : 'pill-off')}}">{{connectionText}}</text>
+    </view>
+
+    <view class="row cache-row auth-toggle" bindtap="toggleAutoAuth">
+      <view class="checkbox {{autoAuth ? 'checked' : ''}}">{{autoAuth ? '✓' : ''}}</view>
+      <text class="cache-label">连接后自动 AuthKey 授权（关闭可测试免授权读取）</text>
+    </view>
+
+    <block wx:if="{{connectionState === 'connected'}}">
+      <view class="row between">
+        <text class="device-name">{{connectedName}}</text>
+        <button class="secondary-button" size="mini" bindtap="disconnectDevice">断开</button>
+      </view>
+      <view class="auth-row">
+        <input class="field-input auth-input" password value="{{authKey}}" placeholder="AuthKey（64位十六进制）" bindinput="onAuthKeyInput" />
+        <button class="secondary-button" size="mini" bindtap="reauthenticate" disabled="{{authBusy}}">{{authBusy ? '授权中…' : '重新授权'}}</button>
+        <text class="auth-text">{{authText}}</text>
+      </view>
+    </block>
+
+    <block wx:else>
+      <button class="primary-button" bindtap="scanDevices" disabled="{{scanning}}">{{scanning ? '正在搜索…' : '搜索蓝牙录音卡'}}</button>
+      <text class="empty-text" wx:if="{{scanMessage}}">{{scanMessage}}</text>
+      <view class="device-list" wx:if="{{devices.length > 0}}">
+        <view class="device-item" wx:for="{{devices}}" wx:key="deviceId" data-id="{{item.deviceId}}" bindtap="connectDevice">
+          <view class="device-main">
+            <text class="device-name">{{item.name}}</text>
+            <text class="device-meta">RSSI {{item.rssi}} · {{item.matchType}}</text>
+          </view>
+          <text class="arrow">›</text>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  <!-- 设备信息 -->
+  <view class="card">
+    <view class="section-head">
+      <text class="section-title">2 · 设备状态</text>
+      <text class="section-hint">每 30s 自动刷新 · {{infoPollLeft}}s</text>
+    </view>
+    <view class="info-grid">
+      <view class="info-item">
+        <text class="info-label">电量</text>
+        <text class="info-value">{{info.batteryText}}</text>
+      </view>
+      <view class="info-item">
+        <text class="info-label">存储容量</text>
+        <text class="info-value small">{{info.capacityText}}</text>
+      </view>
+      <view class="info-item">
+        <text class="info-label">SN</text>
+        <text class="info-value small">{{info.snText}}</text>
+      </view>
+      <view class="info-item">
+        <text class="info-label">录音状态</text>
+        <text class="info-value">{{info.recordText}}</text>
+      </view>
+      <view class="info-item">
+        <text class="info-label">当前增益</text>
+        <text class="info-value">{{info.gainText}}</text>
+      </view>
+      <view class="info-item">
+        <text class="info-label">固件版本</text>
+        <text class="info-value">{{info.firmwareText}}</text>
+      </view>
+      <view class="info-item">
+        <text class="info-label">更新时间</text>
+        <text class="info-value small">{{info.updatedAt}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- WiFi 状态 -->
+  <view class="card">
+    <view class="section-head">
+      <text class="section-title">3 · 直传 WiFi 状态</text>
+      <text class="section-hint">每 5s 检测 · {{wifiPollLeft}}s</text>
+    </view>
+    <view class="wifi-status">
+      <view>
+        <text class="info-label">当前 SSID</text>
+        <text class="wifi-ssid">{{wifi.ssid}}</text>
+      </view>
+      <text class="pill {{wifi.connected ? 'pill-on' : 'pill-off'}}">{{wifi.statusText}}</text>
+    </view>
+    <text class="device-meta">最近检测：{{wifi.updatedAt}}{{wifi.checking ? ' · 检测中…' : ''}}</text>
+    <view class="action-row">
+      <button class="secondary-button" size="mini" bindtap="manualRefresh">立即刷新</button>
+      <button class="ghost-button" size="mini" bindtap="resetWifi">复位配置</button>
+    </view>
+  </view>
+
+  <!-- WiFi 设置 -->
+  <view class="card">
+    <view class="section-head">
+      <text class="section-title">4 · 设置直传 WiFi</text>
+      <button class="ghost-button" size="mini" bindtap="openSsidPanel">选择 SSID</button>
+    </view>
+
+    <text class="field-label">WiFi 名称（SSID）</text>
+    <input class="field-input" value="{{manualSsid}}" placeholder="手动输入或从列表选择" bindinput="onSsidInput" />
+
+    <text class="field-label">密码</text>
+    <input class="field-input" password value="{{password}}" placeholder="请输入 2.4G WiFi 密码" bindinput="onPasswordInput" />
+    <text class="password-hint" wx:if="{{passwordSource}}">{{passwordSource}}</text>
+
+    <view class="row cache-row" data-x="1" bindtap="toggleSaveRemote">
+      <view class="checkbox {{saveRemote ? 'checked' : ''}}">{{saveRemote ? '✓' : ''}}</view>
+      <text class="cache-label">验证通过后缓存密码到本地及云端</text>
+    </view>
+
+    <button class="primary-button" bindtap="applyWifi" disabled="{{busy || connectionState !== 'connected'}}">{{busy ? '正在下发…' : '下发并验证连接'}}</button>
+    <text class="error-text" wx:if="{{connectionState !== 'connected'}}">请先连接蓝牙录音卡后再设置。</text>
+
+    <view class="cached-block" wx:if="{{cachedSsids.length > 0}}">
+      <text class="field-label">已缓存的 SSID</text>
+      <view class="tag-row">
+        <text class="tag" wx:for="{{cachedSsids}}" wx:key="*this" data-ssid="{{item}}" bindtap="selectSsid">{{item}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 日志 -->
+  <view class="card">
+    <view class="section-head">
+      <text class="section-title">通信日志</text>
+      <text class="section-hint">最近 {{logs.length}} 条</text>
+    </view>
+    <view class="log-list" wx:if="{{logs.length > 0}}">
+      <text class="log-line" wx:for="{{logs}}" wx:key="*this">{{item}}</text>
+    </view>
+    <text class="empty-text" wx:else>暂无日志</text>
+  </view>
+
+  <!-- SSID 选择弹层 -->
+  <view class="mask" wx:if="{{ssidPanel}}" bindtap="closeSsidPanel">
+    <view class="sheet" catchtap="noop">
+      <view class="section-head">
+        <text class="section-title">选择 2.4G WiFi</text>
+        <button class="ghost-button" size="mini" bindtap="closeSsidPanel">关闭</button>
+      </view>
+
+      <block wx:if="{{wifiListState === 'loading'}}">
+        <text class="empty-text">正在扫描周边 WiFi…</text>
+      </block>
+      <block wx:elif="{{wifiListState === 'error'}}">
+        <text class="error-text">{{wifiListMessage}}</text>
+      </block>
+      <block wx:else>
+        <view class="device-item" wx:for="{{wifiList}}" wx:key="bssid" data-ssid="{{item.ssid}}" bindtap="selectSsid">
+          <view class="device-main">
+            <text class="device-name">{{item.ssid}}</text>
+            <text class="device-meta">信号 {{item.signal}}{{item.knownBand ? '' : ' · 频段未知'}}{{item.secure ? ' · 需密码' : ''}}</text>
+          </view>
+          <text class="arrow">›</text>
+        </view>
+      </block>
+
+      <text class="empty-text" wx:if="{{wifiListState === 'ready' && wifiList.length === 0}}">未扫描到 2.4G WiFi，请手动输入 SSID。</text>
+    </view>
+  </view>
+</view>

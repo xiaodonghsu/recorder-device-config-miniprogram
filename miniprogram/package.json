@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@tencent-ai/workbuddy-analytics": "^0.1.1"
+  }
+}

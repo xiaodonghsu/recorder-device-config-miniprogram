@@ -1,0 +1,143 @@
+page {
+    min-height: 100%;
+    background: #f2f5f9;
+    color: #1a2a44;
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", sans-serif;
+}
+
+button {
+    border-radius: 12rpx;
+}
+
+.page {
+    box-sizing: border-box;
+    min-height: 100vh;
+    padding: 32rpx 24rpx 80rpx;
+}
+
+.card {
+    box-sizing: border-box;
+    margin-bottom: 24rpx;
+    padding: 28rpx;
+    border: 1rpx solid #dde5ef;
+    border-radius: 20rpx;
+    background: #ffffff;
+    box-shadow: 0 6rpx 20rpx rgba(18, 49, 92, 0.05);
+}
+
+.hero {
+    padding: 36rpx 28rpx;
+    border-radius: 24rpx;
+    background: linear-gradient(135deg, #12315c 0%, #22538f 100%);
+    color: #ffffff;
+}
+
+.hero-eyebrow {
+    color: #a9c7ee;
+    font-size: 22rpx;
+    letter-spacing: 4rpx;
+}
+
+.hero-title {
+    margin-top: 12rpx;
+    font-size: 42rpx;
+    font-weight: 700;
+}
+
+.hero-subtitle {
+    margin-top: 12rpx;
+    color: #d6e5f7;
+    font-size: 25rpx;
+    line-height: 1.6;
+}
+
+.section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20rpx;
+}
+
+.section-title {
+    font-size: 30rpx;
+    font-weight: 700;
+    color: #12315c;
+}
+
+.section-hint {
+    color: #6b7c93;
+    font-size: 23rpx;
+}
+
+.primary-button {
+    background: #12315c;
+    color: #ffffff;
+    font-size: 28rpx;
+}
+
+.primary-button[disabled] {
+    background: #9aa9bc;
+    color: #ffffff;
+}
+
+.secondary-button {
+    background: #e8eff8;
+    color: #12315c;
+    font-size: 26rpx;
+}
+
+.ghost-button {
+    background: transparent;
+    color: #22538f;
+    font-size: 25rpx;
+    padding: 0;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+}
+
+.between {
+    justify-content: space-between;
+}
+
+.wrap {
+    flex-wrap: wrap;
+}
+
+.pill {
+    padding: 8rpx 18rpx;
+    border-radius: 999rpx;
+    background: #eef3f9;
+    color: #46607e;
+    font-size: 23rpx;
+}
+
+.pill-on {
+    background: #e6f4ea;
+    color: #1b7a3d;
+}
+
+.pill-off {
+    background: #fdeaea;
+    color: #b42318;
+}
+
+.pill-wait {
+    background: #fff4e0;
+    color: #a25c00;
+}
+
+.empty-text {
+    padding: 20rpx 0;
+    color: #7b8ca3;
+    font-size: 25rpx;
+    line-height: 1.6;
+}
+
+.error-text {
+    color: #b42318;
+    font-size: 24rpx;
+    line-height: 1.6;
+}

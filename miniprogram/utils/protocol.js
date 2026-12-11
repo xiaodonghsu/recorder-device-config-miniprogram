@@ -217,11 +217,18 @@ function parseCapacity(body) {
     }
     return Math.round(bytes / 1024) + ' KB';
   };
+  // 剩余容量百分比：用于界面指示卡片，异常值收敛到 0~100
+  const ratio = total > 0 ? remaining / total : 0;
+  const remainingPercent = Math.max(0, Math.min(100, Math.round(ratio * 100)));
   return {
     remaining: remaining,
     total: total,
+    used: total > remaining ? total - remaining : 0,
     remainingText: toSize(remaining),
     totalText: toSize(total),
+    usedText: toSize(total > remaining ? total - remaining : 0),
+    remainingPercent: remainingPercent,
+    usedPercent: 100 - remainingPercent,
   };
 }
 

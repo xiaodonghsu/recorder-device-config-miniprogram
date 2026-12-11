@@ -28,12 +28,13 @@
           <text class="device-name">{{deviceName}}</text>
           <text class="device-meta-line">SN：{{snText}}</text>
           <text class="device-meta-line">固件版本：{{firmwareText}}</text>
+          <text class="device-meta-line">容量：{{capacityTotalText}}</text>
         </view>
         <text class="pill pill-on">已连接</text>
       </view>
     </view>
 
-    <!-- 设备状态：一排图标 + 信息（电量/容量/录音/增益） -->
+    <!-- 设备状态：一排图标 + 信息（电量/剩余容量/录音/增益） -->
     <view class="card">
       <view class="section-head">
         <text class="section-title">设备状态</text>
@@ -46,8 +47,8 @@
         </view>
         <view class="status-cell">
           <view class="status-icon icon-storage"></view>
-          <text class="status-value small">{{info.capacityText}}</text>
-          <text class="status-label">容量</text>
+          <text class="status-value {{capacity.level}}">{{capacity.percentText}}</text>
+          <text class="status-label">剩余容量</text>
         </view>
         <view class="status-cell">
           <view class="status-icon icon-record"></view>

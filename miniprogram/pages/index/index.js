@@ -11,18 +11,38 @@ function gainText(value) {
   return map[value] || (value ? '未知' : '--');
 }
 
+function shortSize(text) {
+  return String(text || '--').replace(' GB', 'G');
+}
+
+// 设备状态栏「剩余容量」项：小图标 + 百分比；无数据时保持占位，不显示误导性的 0%
+function emptyCapacity() {
+  return { hasData: false, percentText: '--', level: 'unknown' };
+}
+
+function capacityView(c) {
+  if (!c || !c.total) return emptyCapacity();
+  const percent = c.remainingPercent;
+  return {
+    hasData: true,
+    percentText: percent + '%',
+    level: percent <= 10 ? 'danger' : percent <= 20 ? 'warn' : 'normal',
+  };
+}
+
 Page({
   data: {
     view: 'search', // search | main
     deviceName: '',
     snText: '--',
     firmwareText: '--',
+    capacityTotalText: '--',
     info: {
       batteryText: '--',
-      capacityText: '--',
       recordText: '--',
       gainText: '--',
     },
+    capacity: emptyCapacity(),
     wifi: {
       ssid: '--',
       statusText: '未查询',
@@ -287,7 +307,9 @@ Page({
       ssidPanel: false,
       snText: '--',
       firmwareText: '--',
-      info: { batteryText: '--', capacityText: '--', recordText: '--', gainText: '--' },
+      capacityTotalText: '--',
+      info: { batteryText: '--', recordText: '--', gainText: '--' },
+      capacity: emptyCapacity(),
       wifi: { ssid: '--', statusText: '未查询', connected: false },
     });
     this.scheduleRetry('连接已断开，正在重新搜索');
@@ -314,15 +336,30 @@ Page({
   },
 
   // ---------- 数据读取 ----------
+  // 固定参数：SN / 固件版本 / 容量，仅连接成功后读取一次
   readStaticInfo() {
     const read = (cmd) =>
       ble
         .request(cmd[0], cmd[1])
         .then((body) => this.decodeText(body))
         .catch(() => '--');
-    return Promise.all([read(P.CMD.SN), read(P.CMD.VERSION)]).then(([sn, ver]) => {
-      this.setData({ snText: sn || '--', firmwareText: ver || '--' });
-    });
+    const readCapacity = () =>
+      ble
+        .request(P.CMD.CAPACITY[0], P.CMD.CAPACITY[1])
+        .then((body) => {
+          const c = P.parseCapacity(body);
+          return c ? shortSize(c.totalText) : '--';
+        })
+        .catch(() => '--');
+    return Promise.all([read(P.CMD.SN), read(P.CMD.VERSION), readCapacity()]).then(
+      ([sn, ver, cap]) => {
+        this.setData({
+          snText: sn || '--',
+          firmwareText: ver || '--',
+          capacityTotalText: cap,
+        });
+      }
+    );
   },
 
   decodeText(bytes) {
@@ -344,6 +381,7 @@ Page({
     if (!ble.connected || this.infoBusy) return;
     this.infoBusy = true;
     const info = Object.assign({}, this.data.info);
+    let capacity = null;
     const jobs = [
       {
         key: 'batteryText',
@@ -352,14 +390,6 @@ Page({
           if (!body.length) return '--';
           const v = body[0];
           return v === 110 ? '充电中' : String(v) + '%';
-        },
-      },
-      {
-        key: 'capacityText',
-        cmd: P.CMD.CAPACITY,
-        parse: (body) => {
-          const c = P.parseCapacity(body);
-          return c ? c.remainingText.replace(' GB', 'G') : '--';
         },
       },
       {
@@ -373,19 +403,32 @@ Page({
         parse: (body) => gainText(body[0]),
       },
     ];
+    // 变化参数：剩余容量百分比与另外 3 项一起按 5s 轮询
+    const capacityJob = ble
+      .request(P.CMD.CAPACITY[0], P.CMD.CAPACITY[1])
+      .then((body) => {
+        capacity = capacityView(P.parseCapacity(body));
+      })
+      .catch(() => {
+        capacity = emptyCapacity();
+      });
     Promise.all(
-      jobs.map((job) =>
-        ble
-          .request(job.cmd[0], job.cmd[1])
-          .then((body) => {
-            info[job.key] = job.parse(body);
-          })
-          .catch(() => {
-            info[job.key] = '--';
-          })
-      )
+      jobs
+        .map((job) =>
+          ble
+            .request(job.cmd[0], job.cmd[1])
+            .then((body) => {
+              info[job.key] = job.parse(body);
+            })
+            .catch(() => {
+              info[job.key] = '--';
+            })
+        )
+        .concat(capacityJob)
     ).then(() => {
-      this.setData({ info: info });
+      const patch = { info: info };
+      if (capacity) patch.capacity = capacity;
+      this.setData(patch);
       this.infoBusy = false;
     });
   },

@@ -209,9 +209,10 @@
   font-weight: 700;
   text-align: center;
 }
-.status-value.small {
-  font-size: 22rpx;
-}
+/* 剩余容量偏低时百分比预警配色；无数据时为灰色占位 */
+.status-value.warn { color: #a25c00; }
+.status-value.danger { color: #b42318; }
+.status-value.unknown { color: #7b8ca3; }
 .status-label {
   display: block;
   margin-top: 4rpx;

@@ -1,16 +1,23 @@
 <view class="page">
-  <!-- 搜索页：全屏动图，无按钮/无计时/无描述 -->
+  <!-- 搜索页：动效 + 真实扫描状态，无按钮 -->
   <view class="search-screen" wx:if="{{view === 'search'}}">
     <view class="radar">
       <view class="ring ring-1"></view>
       <view class="ring ring-2"></view>
       <view class="ring ring-3"></view>
+      <view class="ring ring-4"></view>
+      <view class="radar-sweep"><view class="sweep-dot"></view></view>
       <view class="radar-core">
         <image class="radar-logo" src="/assets/search-logo.png" mode="aspectFill" />
       </view>
     </view>
-    <text class="search-title">正在搜索录音卡…</text>
-    <text class="search-hint">请确保录音卡已开机，且未被其他手机连接</text>
+    <text class="search-title">正在搜索录音卡<text class="dot dot-1">·</text><text class="dot dot-2">·</text><text class="dot dot-3">·</text></text>
+    <view class="search-status">
+      <text class="search-count">第 {{searchRound}} 轮扫描 · 附近发现 {{foundCount}} 个设备</text>
+      <text class="search-stage">{{searchStage}}</text>
+    </view>
+    <view class="search-progress"><view class="search-progress-bar"></view></view>
+    <text class="search-hint">{{searchHint}}</text>
   </view>
 
   <view class="page-body" wx:else>

@@ -16,6 +16,33 @@ function wxCall(name, options) {
   });
 }
 
+// 微信 BLE 的部分接口（服务/特征查询、订阅、MTU）在异常设备上可能迟迟不回调，
+// 探测阶段必须给每一步单独设上限，否则整个连接链会被拖住且状态可能被延迟置位。
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error((label || '蓝牙操作') + ' 超时'));
+    }, ms);
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 function normalize(uuid) {
   return String(uuid || '')
     .toLowerCase()
@@ -28,7 +55,9 @@ function matchUuid(uuid, short) {
 }
 
 // 参考项目 recorder-browser-cli-demo：services=[AE20] 或 namePrefix=[CB08, QS668, CAC10]
+// 录音卡蓝牙名称可修改，名称只能作为快速匹配；最终判据是 AE20 服务与已配对 deviceId
 const NAME_PREFIXES = ['cb08', 'qs668', 'cac10', 'l09'];
+const KNOWN_DEVICE_KEY = 'recorder_known_device_v2';
 const NAME_KEYWORDS = [
   'record',
   '录音',
@@ -82,6 +111,47 @@ class RecorderBLE {
     this.scanning = false;
     this.scanTimer = null;
     this._notifyBound = false;
+    // 搜索提速：扫描早停标记、探测失败缓存（会话内不改，避免每轮重复核对同一批设备）
+    this._probeFailed = {};
+    this._scanTargetAt = 0;
+    this._finishScan = null;
+    this._earlyTimer = null;
+  }
+
+  // 已连接过的录音卡：deviceId 不随蓝牙名称变化，缓存后改名仍可识别
+  getKnownDevice() {
+    try {
+      const value = wx.getStorageSync(KNOWN_DEVICE_KEY);
+      return value && value.deviceId ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  setKnownDevice(deviceId, skipAuth) {
+    try {
+      wx.setStorageSync(KNOWN_DEVICE_KEY, {
+        deviceId: deviceId,
+        skipAuth: !!skipAuth,
+        updatedAt: Date.now(),
+      });
+    } catch (_) {}
+  }
+
+  clearKnownDevice() {
+    try {
+      wx.removeStorageSync(KNOWN_DEVICE_KEY);
+    } catch (_) {}
+  }
+
+  matchDevice(device) {
+    const match = matchRecorder(device);
+    const known = this.getKnownDevice();
+    if (known && device.deviceId === known.deviceId) {
+      match.matched = true;
+      match.matchType = '已配对设备';
+    }
+    return match;
   }
 
   log(message) {
@@ -148,10 +218,21 @@ class RecorderBLE {
         }
         this.scanning = true;
         this.found = {};
+        this._scanTargetAt = 0;
+        this._finishScan = null;
+        // 已配对 deviceId 或广播直接带 AE20：无需等满 10s，收集到即可提前收工
+        const markTarget = (key) => {
+          if (this._scanTargetAt) return;
+          const d = this.found[key];
+          if (d && (d.matchType === '已配对设备' || d.hasService)) {
+            this._scanTargetAt = Date.now();
+            this.log('已发现高置信录音卡（' + d.matchType + '），将提前结束扫描');
+          }
+        };
         const collect = (devices) => {
           (devices || []).forEach((device) => {
             const name = device.name || device.localName || '';
-            const match = matchRecorder(device);
+            const match = this.matchDevice(device);
             const key = device.deviceId;
             if (this.found[key]) {
               if (typeof device.RSSI === 'number') {
@@ -159,13 +240,14 @@ class RecorderBLE {
               }
               // 后续广播可能补上名称或服务 UUID，重新判定匹配状态
               if (!this.found[key].matched && (name || (device.serviceUuids || []).length)) {
-                const again = matchRecorder(device);
+                const again = this.matchDevice(device);
                 this.found[key].name =
                   this.found[key].name === '未命名设备' && name
                     ? name
                     : this.found[key].name;
                 Object.assign(this.found[key], again);
               }
+              markTarget(key);
               return;
             }
             this.found[key] = {
@@ -176,6 +258,7 @@ class RecorderBLE {
               matched: match.matched,
               matchType: match.matchType,
             };
+            markTarget(key);
           });
           if (onUpdate) {
             onUpdate(
@@ -199,7 +282,32 @@ class RecorderBLE {
           this._scanHandler({ devices: res.devices || [] });
         }
         return new Promise((resolve) => {
-          this.scanTimer = setTimeout(resolve, duration);
+          const started = Date.now();
+          const minScanMs = 1500; // 至少收集 1.5s 广播，便于按 RSSI 择优
+          let finished = false;
+          this._finishScan = () => {
+            if (finished) return;
+            finished = true;
+            if (this.scanTimer) {
+              clearTimeout(this.scanTimer);
+              this.scanTimer = null;
+            }
+            if (this._earlyTimer) {
+              clearInterval(this._earlyTimer);
+              this._earlyTimer = null;
+            }
+            this._finishScan = null;
+            resolve();
+          };
+          this.scanTimer = setTimeout(
+            () => this._finishScan && this._finishScan(),
+            duration
+          );
+          this._earlyTimer = setInterval(() => {
+            if (this._scanTargetAt && Date.now() - started >= minScanMs) {
+              this._finishScan && this._finishScan();
+            }
+          }, 200);
         });
       })
       .then(() => {
@@ -210,7 +318,9 @@ class RecorderBLE {
             all.length +
             ' 个蓝牙设备，其中匹配录音卡 ' +
             matched +
-            ' 个（匹配规则：AE20 服务 或 L09/CB08/QS668/CAC10/录音等名称）'
+            ' 个' +
+            (this._scanTargetAt ? '（已提前结束扫描）' : '') +
+            '（判据：AE20 服务 / 已配对设备；名称 L09/CB08/QS668/CAC10/录音仅作快速匹配）'
         );
         return this.stopScan();
       })
@@ -225,6 +335,11 @@ class RecorderBLE {
       clearTimeout(this.scanTimer);
       this.scanTimer = null;
     }
+    if (this._earlyTimer) {
+      clearInterval(this._earlyTimer);
+      this._earlyTimer = null;
+    }
+    this._finishScan = null;
     this.scanning = false;
     if (this._scanHandler) {
       wx.offBluetoothDeviceFound(this._scanHandler);
@@ -235,17 +350,21 @@ class RecorderBLE {
     }
   }
 
-  connect(deviceId) {
+  // stepMs 用于给服务查询/订阅/MTU 等无内置超时的步骤单独限时；
+  // 探测兜底传较短值，正常连接保持宽松。
+  connect(deviceId, timeoutMs, stepMs) {
     this.stopScan();
     this.deviceId = deviceId;
-    return wxCall('createBLEConnection', { deviceId: deviceId, timeout: 10000 })
-      .then(() => wxCall('getBLEDeviceServices', { deviceId: deviceId }))
+    const step = stepMs || 8000;
+    const call = (name, options) => withTimeout(wxCall(name, options), step, name);
+    return call('createBLEConnection', { deviceId: deviceId, timeout: timeoutMs || 10000 })
+      .then(() => call('getBLEDeviceServices', { deviceId: deviceId }))
       .then((res) => {
         const services = res.services || [];
         const service = services.find((s) => matchUuid(s.uuid, 'ae20'));
         if (!service) throw new Error('未发现 AE20 业务服务，请确认设备型号');
         this.serviceId = service.uuid;
-        return wxCall('getBLEDeviceCharacteristics', {
+        return call('getBLEDeviceCharacteristics', {
           deviceId: deviceId,
           serviceId: this.serviceId,
         });
@@ -278,20 +397,19 @@ class RecorderBLE {
         if (this.keyId) {
           this.parsers[this.keyId] = new P.FrameParser((msg) => this.log(msg));
         }
-        this.connected = true;
         this.seq = 0;
-        return this._subscribe(this.notifyId);
+        return withTimeout(this._subscribe(this.notifyId), step, '订阅 AE22 通知');
       })
       .then(() => {
         if (!this.keyId) return null;
-        return this._subscribe(this.keyId).catch((err) => {
+        return withTimeout(this._subscribe(this.keyId), step, '订阅 AE23 通知').catch((err) => {
           this.log('按键通知订阅失败（可忽略）：' + err.message);
           return null;
         });
       })
       .then(() => {
         if (typeof wx.setBLEMTU === 'function') {
-          return wxCall('setBLEMTU', {
+          return call('setBLEMTU', {
             deviceId: this.deviceId,
             mtu: 247,
           }).catch((err) => {
@@ -301,7 +419,74 @@ class RecorderBLE {
         }
         return null;
       })
-      .then(() => true);
+      .then(() => {
+        this.connected = true;
+        return true;
+      })
+      .catch((err) => {
+        // 探测失败时清理底层连接，避免占用设备导致后续候选无法连接
+        this.disconnect();
+        throw err;
+      });
+  }
+
+  // 兜底探测：名称被修改且广播不含 AE20 时，按信号强度逐个连接，以 AE20 服务为准
+  // 提速三点：候选收敛、单设备限时、失败设备 60s 内不重复核对（避免每轮扫描都拖 20s+）
+  probe(devices, limit, budgetMs) {
+    const budget = budgetMs || 6000;
+    const started = Date.now();
+    const failed = this._probeFailed || (this._probeFailed = {});
+    const isFailed = (id) => failed[id] && started - failed[id] < 60000;
+    const list = (devices || [])
+      .slice()
+      .filter(
+        (d) =>
+          d &&
+          d.deviceId &&
+          !isFailed(d.deviceId) &&
+          (typeof d.rssi !== 'number' || d.rssi >= -90)
+      )
+      .sort((a, b) => (b.rssi || 0) - (a.rssi || 0))
+      .slice(0, limit || 4);
+    const self = this;
+    const step = (i) => {
+      if (i >= list.length) {
+        return Promise.reject(new Error('已核对完候选设备，未发现 AE20 服务'));
+      }
+      if (Date.now() - started >= budget) {
+        return Promise.reject(new Error('AE20 服务核对已超时'));
+      }
+      const device = list[i];
+      this.log(
+        '按 AE20 服务探测：第 ' +
+          (i + 1) +
+          '/' +
+          list.length +
+          ' 个候选（' +
+          device.name +
+          '）'
+      );
+      return self
+        .connect(device.deviceId, 2500, 2500)
+        .then(() => device)
+        .catch(() => {
+          failed[device.deviceId] = Date.now();
+          self.disconnect();
+          return step(i + 1);
+        });
+    };
+    if (!list.length) {
+      this.log('附近设备均已核对过 AE20 服务，本轮跳过探测，等待重新扫描');
+      return Promise.reject(new Error('本轮无待探测设备'));
+    }
+    this.log(
+      '名称/广播均无法识别，开始按 AE20 服务探测附近设备（最多 ' +
+        list.length +
+        ' 个，限时 ' +
+        Math.round(budget / 1000) +
+        ' 秒）'
+    );
+    return step(0);
   }
 
   _subscribe(characteristicId) {

@@ -39,6 +39,10 @@ Page({
     cachedSsids: [],
     passwordSource: '',
     busy: false,
+    searchRound: 1,
+    foundCount: 0,
+    searchStage: '正在扫描附近蓝牙设备',
+    searchHint: '请确保录音卡已开机，且未被其他手机连接',
   },
 
   onLoad() {
@@ -55,6 +59,10 @@ Page({
       }
     };
     ble.onDisconnect = () => this.handleDisconnect();
+    ble.onLog = (msg) => {
+      const stage = this.stageFromLog(msg);
+      if (stage) this.queueSearchState({ stage: stage });
+    };
     this.authKey = DEFAULT_AUTH_KEY;
     try {
       const saved = wx.getStorageSync('recorder_auth_key_v1');
@@ -67,6 +75,7 @@ Page({
     this.infoBusy = false;
     this.wifiBusy = false;
     this.connecting = false;
+    this.initSearchMotion();
     this.loadCachedSsids();
     this.startAutoConnect();
   },
@@ -76,7 +85,87 @@ Page({
     this.clearTimers();
     ble.onDisconnect = null;
     ble.onFrame = null;
+    ble.onLog = null;
     ble.disconnect();
+  },
+
+  // ---------- 搜索页动效与状态 ----------
+  initSearchMotion() {
+    this.hints = [
+      '请确保录音卡已开机，且未被其他手机连接',
+      '请把录音卡靠近手机，避免被金属遮挡',
+      '正在等待录音卡广播，请保持小程序在前台',
+      '若已配对过，保持开机即可自动重连',
+    ];
+    this.searchState = {
+      round: 1,
+      devices: 0,
+      stage: '正在扫描附近蓝牙设备',
+      hintIndex: 0,
+    };
+    this.searchPushTimer = null;
+    this.hintTimer = null;
+    this.lastPushAt = 0;
+    this.ensureHintTimer();
+  },
+
+  ensureHintTimer() {
+    if (this.hintTimer || !this.hints) return;
+    this.hintTimer = setInterval(() => {
+      if (this.stopped || this.data.view !== 'search') return;
+      this.queueSearchState({
+        hintIndex: (this.searchState.hintIndex + 1) % this.hints.length,
+      });
+    }, 5000);
+  },
+
+  // 扫描回调与日志可能很频繁，合并为最多 1 次/秒的 setData
+  queueSearchState(patch, immediate) {
+    if (!this.searchState) return;
+    Object.assign(this.searchState, patch || {});
+    const now = Date.now();
+    if (immediate || now - this.lastPushAt >= 1000) {
+      if (this.searchPushTimer) {
+        clearTimeout(this.searchPushTimer);
+        this.searchPushTimer = null;
+      }
+      this.flushSearchState();
+      return;
+    }
+    if (!this.searchPushTimer) {
+      this.searchPushTimer = setTimeout(() => {
+        this.searchPushTimer = null;
+        this.flushSearchState();
+      }, 1000);
+    }
+  },
+
+  flushSearchState() {
+    if (this.stopped || !this.searchState) return;
+    this.lastPushAt = Date.now();
+    const s = this.searchState;
+    this.setData({
+      searchRound: s.round,
+      foundCount: s.devices,
+      searchStage: s.stage,
+      searchHint: this.hints[s.hintIndex],
+    });
+  },
+
+  stageFromLog(msg) {
+    const text = String(msg || '');
+    if (text.indexOf('按 AE20 服务探测：第') >= 0) {
+      const m = text.match(/第\s*(\d+)\/(\d+)/);
+      return m
+        ? '正在核对 AE20 服务（' + m[1] + '/' + m[2] + '）'
+        : '正在核对 AE20 服务';
+    }
+    if (text.indexOf('按 AE20 服务探测') >= 0) return '正在核对 AE20 服务';
+    if (text.indexOf('跳过探测') >= 0) return '已核对附近设备，等待录音卡广播';
+    if (text.indexOf('高置信录音卡') >= 0) return '已发现录音卡，正在结束扫描';
+    if (text.indexOf('扫描完成') >= 0) return '本轮扫描结束，正在筛选设备';
+    if (text.indexOf('定位权限') >= 0) return '扫描需要定位权限';
+    return '';
   },
 
   // ---------- 自动搜索连接 ----------
@@ -88,60 +177,90 @@ Page({
     }
     this.setData({ view: 'search' });
     this.scanRound += 1;
+    this.ensureHintTimer();
+    this.queueSearchState(
+      { round: this.scanRound, devices: 0, stage: '正在扫描附近蓝牙设备' },
+      true
+    );
     ble
-      .scan(10000)
+      .scan(10000, (list) => {
+        this.queueSearchState({ devices: (list || []).length });
+      })
       .then(() => {
         const found = Object.keys(ble.found || {}).map((k) => ble.found[k]);
+        const known = ble.getKnownDevice();
         const matched = found
           .filter((d) => d.matched)
           .sort((a, b) => b.rssi - a.rssi);
-        if (!matched.length) {
-          this.scheduleRetry();
-          return;
+        // 已配对设备优先：蓝牙名称可修改，但 deviceId 不变
+        const knownHit = known && found.find((d) => d.deviceId === known.deviceId);
+        const target = knownHit || matched[0];
+        if (target) {
+          this.connectDevice(target, knownHit ? !!known.skipAuth : undefined);
+          return null;
         }
-        this.connectDevice(matched[0]);
+        if (!found.length) {
+          this.scheduleRetry();
+          return null;
+        }
+        // 名称被修改且广播不带 AE20：按信号强度逐个连接，用 AE20 服务判定
+        // 限时 6s，失败设备 60s 内不重复核对，避免每轮空转拖慢搜索
+        return ble.probe(found, 4, 6000).then((device) => {
+          this.afterConnected(device, false);
+          return null;
+        });
       })
-      .catch(() => this.scheduleRetry());
+      .catch(() => {
+        if (!this.connecting) this.scheduleRetry('未找到录音卡，稍后重新搜索');
+      });
   },
 
-  scheduleRetry() {
+  scheduleRetry(stage) {
     if (this.stopped) return;
+    this.queueSearchState({ stage: stage || '未找到设备，准备重新扫描' });
     this.scanTimer = setTimeout(() => this.startAutoConnect(), 1500);
   },
 
-  connectDevice(device) {
+  connectDevice(device, skipAuth) {
     if (this.connecting || this.stopped) return;
     this.connecting = true;
+    this.queueSearchState({ stage: '发现录音卡，正在连接' }, true);
     ble
       .connect(device.deviceId)
-      .then(() => {
-        this.connecting = false;
-        if (this.stopped) {
-          ble.disconnect();
-          return;
-        }
-        this.setData({
-          view: 'main',
-          deviceName: device.name || '录音卡',
-        });
-        // L09 前缀跳过授权，其他执行授权
-        const isL09 = /^l09/i.test(device.name || '');
-        const authTask = isL09
-          ? Promise.resolve(true)
-          : this.authenticate();
-        // 连接成功后：SN 与固件版本只读取一次
-        return authTask
-          .then(() => this.readStaticInfo())
-          .then(() => {
-            this.refreshInfo();
-            this.refreshWifi();
-            this.startPoll();
-          });
-      })
+      .then(() => this.afterConnected(device, skipAuth))
       .catch(() => {
         this.connecting = false;
         this.scheduleRetry();
       });
+  },
+
+  afterConnected(device, skipAuth) {
+    this.connecting = false;
+    if (this.stopped) {
+      ble.disconnect();
+      return Promise.resolve(null);
+    }
+    this.setData({
+      view: 'main',
+      deviceName: device.name || '录音卡',
+    });
+    const known = ble.getKnownDevice();
+    // 名称可修改：是否跳过授权跟随已配对 deviceId，不再以名称前缀为准
+    const isL09 =
+      skipAuth === true ||
+      /^l09/i.test(device.name || '') ||
+      !!(known && known.deviceId === device.deviceId && known.skipAuth);
+    ble.setKnownDevice(device.deviceId, isL09);
+    const authTask = isL09 ? Promise.resolve(true) : this.authenticate();
+    // 连接成功后：SN 与固件版本只读取一次
+    return authTask
+      .then(() => this.readStaticInfo())
+      .then(() => {
+        this.refreshInfo();
+        this.refreshWifi();
+        this.startPoll();
+      })
+      .catch(() => null);
   },
 
   authenticate() {
@@ -171,7 +290,7 @@ Page({
       info: { batteryText: '--', capacityText: '--', recordText: '--', gainText: '--' },
       wifi: { ssid: '--', statusText: '未查询', connected: false },
     });
-    this.scheduleRetry();
+    this.scheduleRetry('连接已断开，正在重新搜索');
   },
 
   clearTimers() {
@@ -182,6 +301,15 @@ Page({
     if (this.scanTimer) {
       clearTimeout(this.scanTimer);
       this.scanTimer = null;
+    }
+    if (this.hintTimer) {
+      clearInterval(this.hintTimer);
+      this.hintTimer = null;
+    }
+    if (this.searchPushTimer) {
+      clearTimeout(this.searchPushTimer);
+      this.searchPushTimer = null;
+      this.flushSearchState();
     }
   },
 

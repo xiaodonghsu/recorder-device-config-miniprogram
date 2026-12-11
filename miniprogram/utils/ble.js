@@ -1,5 +1,6 @@
 // BLE 连接与请求会话层：串行写、按 (TYPE,CMD) 匹配应答、双通知通道独立组帧
 const P = require('./protocol.js');
+const Adv = require('./advertising.js');
 
 function wxCall(name, options) {
   return new Promise((resolve, reject) => {
@@ -54,8 +55,22 @@ function matchUuid(uuid, short) {
   return u === short || u.endsWith(short) || u.indexOf(short) >= 0;
 }
 
-// 参考项目 recorder-browser-cli-demo：services=[AE20] 或 namePrefix=[CB08, QS668, CAC10]
-// 录音卡蓝牙名称可修改，名称只能作为快速匹配；最终判据是 AE20 服务与已配对 deviceId
+// 真机定位用：把未匹配应答的载荷打成短十六进制，便于确认固件实际返回的 CMD/结果字节
+function hexBytes(bytes) {
+  let out = '';
+  const n = Math.min(bytes && bytes.length ? bytes.length : 0, 16);
+  for (let i = 0; i < n; i++) {
+    out += ('0' + bytes[i].toString(16)).slice(-2) + ' ';
+  }
+  return out.trim() || '(空)';
+}
+
+// 录音卡判据改为「广播指纹」（用户指定，避免办公场所广播设备过多时按 RSSI 排不到前面）：
+//   AD 0x01 Flags=0x06 / AD 0x02 UUID=0xAE20 / AD 0xFF 厂商公司=0xD530 / AD 0x09 完整名称
+// 微信已把 0x02、0x09 解析成 advertisServiceUUIDs、localName，0xFF 解析成 advertisData；
+// Flags 未单独暴露，仅当 advertisData 为完整广播时校验，不可见时不拦截。
+// 注意：旧代码读取 device.serviceUuids 是错误字段名（官方为 advertisServiceUUIDs），
+// 导致 hasService 恒为 false、一直走「正在核对 AE20 服务」兜底，已在此修正。
 const NAME_PREFIXES = ['cb08', 'qs668', 'cac10', 'l09'];
 const KNOWN_DEVICE_KEY = 'recorder_known_device_v2';
 const NAME_KEYWORDS = [
@@ -72,24 +87,42 @@ const NAME_KEYWORDS = [
 ];
 
 function matchRecorder(device) {
+  const adv = Adv.parseAdvertisement(device);
   const name = (device.name || device.localName || '').toLowerCase();
-  const uuids = device.serviceUuids || [];
-  const hasService = uuids.some((u) => matchUuid(u, 'ae20'));
+  const hasService = adv.uuidHit;
   const nameHit =
     !!name &&
     (NAME_PREFIXES.some((p) => name.indexOf(p) === 0) ||
       NAME_KEYWORDS.some((k) => name.indexOf(k) >= 0));
+  // 置信度：3=四项广播特征严格命中，2=广播含 AE20，1=厂商 0xD530，0=仅名称/未识别
+  // 高置信设备优先连接，RSSI 只在同一置信度内排序，信号弱也不会被周边设备挤掉
+  let confidence = 0;
+  if (adv.strict) confidence = 3;
+  else if (adv.uuidHit) confidence = 2;
+  else if (adv.companyHit) confidence = 1;
+  const matchType =
+    confidence === 3
+      ? '广播指纹匹配'
+      : confidence === 2
+        ? 'AE20 服务匹配'
+        : confidence === 1
+          ? '厂商数据匹配'
+          : nameHit
+            ? '名称匹配'
+            : '未识别设备';
   return {
-    hasService,
-    nameHit,
-    matched: hasService || nameHit,
-    matchType: hasService
-      ? 'AE20 服务匹配'
-      : nameHit
-        ? '名称匹配'
-        : '未识别设备',
+    hasService: hasService,
+    nameHit: nameHit,
+    adv: adv,
+    confidence: confidence,
+    matched: confidence > 0 || nameHit,
+    matchType: matchType,
   };
 }
+
+// 排序判据与页面层共用同一实现：置信度 > 广播指纹分 > RSSI，
+// 周边广播再多、录音卡信号再弱，也不会因为它排不进「信号前 N 强」而连不上。
+const compareDevices = Adv.compareDevices;
 
 class RecorderBLE {
   constructor() {
@@ -111,8 +144,9 @@ class RecorderBLE {
     this.scanning = false;
     this.scanTimer = null;
     this._notifyBound = false;
-    // 搜索提速：扫描早停标记、探测失败缓存（会话内不改，避免每轮重复核对同一批设备）
+    // 搜索提速：扫描早停标记、探测失败缓存、跨轮候选轮换游标
     this._probeFailed = {};
+    this._probeCursor = 0;
     this._scanTargetAt = 0;
     this._finishScan = null;
     this._earlyTimer = null;
@@ -149,13 +183,25 @@ class RecorderBLE {
     const known = this.getKnownDevice();
     if (known && device.deviceId === known.deviceId) {
       match.matched = true;
+      match.confidence = 4; // 已连过的 deviceId 最高优先级，名称被改也不影响
       match.matchType = '已配对设备';
     }
     return match;
   }
 
-  log(message) {
-    if (this.onLog) this.onLog(message);
+  // level='frame' 表示 5s 轮询产生的高频帧日志；其余为关键事件（扫描/连接/控制/错误）。
+  // Console 用不同前缀便于过滤；页面侧据此分级，避免帧日志把关键日志刷出缓冲。
+  log(message, level) {
+    const isFrame = level === 'frame';
+    // 开发调试出口：微信开发者工具「真机调试」Console 与真机 vConsole 可直接查看
+    if (typeof console !== 'undefined' && console.log) {
+      console.log(
+        (isFrame ? '[录音卡·帧] ' : '[录音卡] ') +
+          String(message == null ? '' : message)
+      );
+    }
+    // 页面侧仍接收原始文本，避免影响 stageFromLog 的关键词映射
+    if (this.onLog) this.onLog(message, isFrame ? 'frame' : 'key');
   }
 
   initAdapter() {
@@ -219,42 +265,39 @@ class RecorderBLE {
         this.scanning = true;
         this.found = {};
         this._scanTargetAt = 0;
+        this._scanMinMs = 1500;
         this._finishScan = null;
-        // 已配对 deviceId 或广播直接带 AE20：无需等满 10s，收集到即可提前收工
+        // 广播指纹命中 / 已配对：锁定目标即可收工，不再为了「择优」等满 10s
         const markTarget = (key) => {
-          if (this._scanTargetAt) return;
           const d = this.found[key];
-          if (d && (d.matchType === '已配对设备' || d.hasService)) {
+          if (!d || d.confidence < 2) return;
+          if (!this._scanTargetAt) {
             this._scanTargetAt = Date.now();
-            this.log('已发现高置信录音卡（' + d.matchType + '），将提前结束扫描');
+            this.log(
+              '已按广播特征锁定录音卡（' + d.matchType + '，' + d.adv.detail + '），将提前结束扫描'
+            );
           }
+          if (d.confidence >= 3) this._scanMinMs = 600; // 严格指纹命中，尽快连接
         };
         const collect = (devices) => {
           (devices || []).forEach((device) => {
-            const name = device.name || device.localName || '';
-            const match = this.matchDevice(device);
             const key = device.deviceId;
-            if (this.found[key]) {
-              if (typeof device.RSSI === 'number') {
-                this.found[key].rssi = device.RSSI;
-              }
-              // 后续广播可能补上名称或服务 UUID，重新判定匹配状态
-              if (!this.found[key].matched && (name || (device.serviceUuids || []).length)) {
-                const again = this.matchDevice(device);
-                this.found[key].name =
-                  this.found[key].name === '未命名设备' && name
-                    ? name
-                    : this.found[key].name;
-                Object.assign(this.found[key], again);
-              }
-              markTarget(key);
-              return;
-            }
+            if (!key) return;
+            // 微信常分批给字段：先名称、后 ServiceUUID / 厂商数据。累积原始广播后整体重判，
+            // 避免早期一次判定把设备锁死在「未识别」。
+            const prev = this.found[key];
+            const raw = Adv.mergeDevice(prev ? prev.raw : null, device);
+            const match = this.matchDevice(raw);
             this.found[key] = {
               deviceId: key,
-              name: name || '未命名设备',
-              rssi: typeof device.RSSI === 'number' ? device.RSSI : 0,
+              name: raw.name || raw.localName || '未命名设备',
+              rssi:
+                typeof raw.RSSI === 'number' ? raw.RSSI : prev ? prev.rssi : 0,
+              raw: raw,
+              adv: match.adv,
               hasService: match.hasService,
+              nameHit: match.nameHit,
+              confidence: match.confidence,
               matched: match.matched,
               matchType: match.matchType,
             };
@@ -264,9 +307,7 @@ class RecorderBLE {
             onUpdate(
               Object.keys(this.found)
                 .map((k) => this.found[k])
-                .sort((a, b) =>
-                  a.matched === b.matched ? b.rssi - a.rssi : a.matched ? -1 : 1
-                )
+                .sort(compareDevices)
             );
           }
         };
@@ -283,7 +324,6 @@ class RecorderBLE {
         }
         return new Promise((resolve) => {
           const started = Date.now();
-          const minScanMs = 1500; // 至少收集 1.5s 广播，便于按 RSSI 择优
           let finished = false;
           this._finishScan = () => {
             if (finished) return;
@@ -304,7 +344,7 @@ class RecorderBLE {
             duration
           );
           this._earlyTimer = setInterval(() => {
-            if (this._scanTargetAt && Date.now() - started >= minScanMs) {
+            if (this._scanTargetAt && Date.now() - started >= (this._scanMinMs || 1500)) {
               this._finishScan && this._finishScan();
             }
           }, 200);
@@ -312,16 +352,61 @@ class RecorderBLE {
       })
       .then(() => {
         const all = Object.keys(this.found).map((k) => this.found[k]);
-        const matched = all.filter((d) => d.matched).length;
+        const strict = all.filter((d) => d.adv && d.adv.strict).length;
+        const byService = all.filter((d) => d.confidence === 2).length;
+        const byCompany = all.filter((d) => d.confidence === 1).length;
+        const byName = all.filter((d) => d.confidence === 0 && d.matched).length;
+        const withAdv = all.filter((d) => d.adv && d.adv.available).length;
+        const ranked = all.slice().sort(compareDevices);
         this.log(
           '扫描完成：发现 ' +
             all.length +
-            ' 个蓝牙设备，其中匹配录音卡 ' +
-            matched +
+            ' 个蓝牙设备；广播指纹严格命中 ' +
+            strict +
+            ' 个，AE20 服务 ' +
+            byService +
+            ' 个，厂商 D530 ' +
+            byCompany +
+            ' 个，名称匹配 ' +
+            byName +
+            ' 个；带广播数据 ' +
+            withAdv +
             ' 个' +
-            (this._scanTargetAt ? '（已提前结束扫描）' : '') +
-            '（判据：AE20 服务 / 已配对设备；名称 L09/CB08/QS668/CAC10/录音仅作快速匹配）'
+            (this._scanTargetAt ? '（已提前结束扫描）' : '')
         );
+        if (ranked.length && ranked[0].confidence > 0) {
+          this.log(
+            '首选设备：' +
+              ranked[0].name +
+              '（' +
+              ranked[0].matchType +
+              '，' +
+              ranked[0].adv.detail +
+              '，RSSI ' +
+              ranked[0].rssi +
+              '）'
+          );
+        }
+        if (!withAdv) {
+          this.log(
+            '诊断：本机微信未返回任何广播数据字段（advertisData / advertisServiceUUIDs / localName），本轮将降级为 AE20 服务核对'
+          );
+        }
+        if (!ranked.length || ranked[0].confidence === 0) {
+          // 真机定位：打印前几个候选的名称与广播前缀，用于确认字段可见性与公司 ID 位置
+          ranked.slice(0, 5).forEach((d) => {
+            this.log(
+              '诊断候选：' +
+                d.name +
+                ' RSSI ' +
+                d.rssi +
+                ' 广播=' +
+                (d.adv && d.adv.rawLength ? d.adv.rawPreview : '(空)') +
+                ' ' +
+                (d.adv ? d.adv.detail : '')
+            );
+          });
+        }
         return this.stopScan();
       })
       .catch((err) => {
@@ -401,9 +486,16 @@ class RecorderBLE {
         return withTimeout(this._subscribe(this.notifyId), step, '订阅 AE22 通知');
       })
       .then(() => {
-        if (!this.keyId) return null;
+        if (!this.keyId) {
+          this.log('未发现 AE23 按键通知特征：业务应答仅从 AE22 接收');
+          return null;
+        }
         return withTimeout(this._subscribe(this.keyId), step, '订阅 AE23 通知').catch((err) => {
-          this.log('按键通知订阅失败（可忽略）：' + err.message);
+          this.log(
+            'AE23 通知订阅失败：' +
+              err.message +
+              '（若固件把录音控制应答放在 AE23，可能导致等待应答超时）'
+          );
           return null;
         });
       })
@@ -430,24 +522,32 @@ class RecorderBLE {
       });
   }
 
-  // 兜底探测：名称被修改且广播不含 AE20 时，按信号强度逐个连接，以 AE20 服务为准
-  // 提速三点：候选收敛、单设备限时、失败设备 60s 内不重复核对（避免每轮扫描都拖 20s+）
-  probe(devices, limit, budgetMs) {
-    const budget = budgetMs || 6000;
+  // 兜底探测：仅在「本机微信不返回广播数据」或「有部分广播特征但未严格命中」时启用。
+  // 改动要点：取消 RSSI >= -90 硬过滤；候选按 置信度 > 指纹分 > RSSI 排序；
+  // 跨轮轮换游标让每轮核对不同设备，避免周边设备多时每轮都撞同一批强信号设备。
+  probe(devices, limit, budgetMs, options) {
+    const opts = options || {};
+    const allowBlind = opts.allowBlind === true;
+    const max = limit || 6;
+    const budget = budgetMs || 8000;
     const started = Date.now();
     const failed = this._probeFailed || (this._probeFailed = {});
-    const isFailed = (id) => failed[id] && started - failed[id] < 60000;
-    const list = (devices || [])
+    const isFailed = (id) => failed[id] && started - failed[id] < 30000;
+    const candidates = (devices || [])
       .slice()
+      .filter((d) => d && d.deviceId && !isFailed(d.deviceId))
       .filter(
         (d) =>
-          d &&
-          d.deviceId &&
-          !isFailed(d.deviceId) &&
-          (typeof d.rssi !== 'number' || d.rssi >= -90)
+          allowBlind ||
+          (d.adv && d.adv.score > 0) ||
+          d.nameHit ||
+          (d.confidence || 0) > 0
       )
-      .sort((a, b) => (b.rssi || 0) - (a.rssi || 0))
-      .slice(0, limit || 4);
+      .sort(compareDevices);
+    const cursor = candidates.length ? this._probeCursor % candidates.length : 0;
+    const rotated = candidates.slice(cursor).concat(candidates.slice(0, cursor));
+    const list = rotated.slice(0, max);
+    this._probeCursor = candidates.length ? (cursor + max) % candidates.length : 0;
     const self = this;
     const step = (i) => {
       if (i >= list.length) {
@@ -464,10 +564,12 @@ class RecorderBLE {
           list.length +
           ' 个候选（' +
           device.name +
+          '，' +
+          (device.adv ? device.adv.detail : '') +
           '）'
       );
       return self
-        .connect(device.deviceId, 2500, 2500)
+        .connect(device.deviceId, 2000, 2000)
         .then(() => device)
         .catch(() => {
           failed[device.deviceId] = Date.now();
@@ -480,11 +582,14 @@ class RecorderBLE {
       return Promise.reject(new Error('本轮无待探测设备'));
     }
     this.log(
-      '名称/广播均无法识别，开始按 AE20 服务探测附近设备（最多 ' +
+      (allowBlind ? '本机未提供广播数据，降级' : '广播特征部分命中，补充') +
+        '按 AE20 服务探测附近设备（本轮 ' +
         list.length +
         ' 个，限时 ' +
         Math.round(budget / 1000) +
-        ' 秒）'
+        ' 秒，候选轮换起点 ' +
+        cursor +
+        '）'
     );
     return step(0);
   }
@@ -498,29 +603,81 @@ class RecorderBLE {
     });
   }
 
+  // 把实际应答 CMD 挂到返回的 body 上（不可枚举，不影响所有现有解析调用方），
+  // 上层可据此区分「标准应答 / 旧版通用应答 / 主动上报 / TYPE-only ACK」
+  _decorate(body, replyCmd) {
+    try {
+      Object.defineProperty(body, 'replyCmd', {
+        value: replyCmd,
+        enumerable: false,
+      });
+    } catch (_) {}
+    return body;
+  }
+
   _handleNotify(event) {
     if (!this.connected) return;
     const parser = this.parsers[event.characteristicId];
     if (!parser) return;
     const frames = parser.feed(event.value);
+    // 真机规律：设备把「TYPE-only ACK」与真正的业务应答打包在同一次通知里连发
+    // （每个 6-8/0-2/0-4/3-20/3-26 应答前都固定跟一个 DATA=[0x03] 的帧）。
+    const ACK_GRACE_MS = 900;
     frames.forEach((f) => {
-      if (f.cmd === null) return; // TYPE-only ACK 不作为业务应答
-      this.log('收到应答 ' + f.type + '-' + f.cmd + '，载荷 ' + f.body.length + 'B');
+      if (f.cmd === null) {
+        // DATA 只有 TYPE 一个字节：协议规定视为 ACK，不代表业务操作成功。
+        // 关键：不能直接消费 pending，否则紧随其后的 3-2/3-4/3-0 会变成
+        // 「未匹配应答」，标准成功判据永远失效。这里只缩短等待窗口，
+        // 给业务应答留出匹配机会；窗口内没有业务应答才以 ACK 身份结束等待。
+        this.log(
+          '收到 TYPE-only ACK：' + f.type + '-ACK（不作成功判据）',
+          'frame'
+        );
+        this.pending.forEach((p) => {
+          if (p.type !== f.type || !p.acceptTypeOnlyAck || p.sawAck) return;
+          p.sawAck = true;
+          clearTimeout(p.timer);
+          p.timer = setTimeout(() => {
+            const idx = this.pending.indexOf(p);
+            if (idx >= 0) this.pending.splice(idx, 1);
+            p.resolve(this._decorate(new Uint8Array(0), null));
+          }, ACK_GRACE_MS);
+        });
+        return;
+      }
+      this.log(
+        '收到应答 ' + f.type + '-' + f.cmd + '，载荷 ' + f.body.length + 'B',
+        'frame'
+      );
       if (this.onFrame) this.onFrame(f);
       const index = this.pending.findIndex(
         (p) => p.type === f.type && p.responseCmds.indexOf(f.cmd) >= 0
       );
-      if (index < 0) return;
+      if (index < 0) {
+        // 录音控制族出现未匹配帧时打印明细，真机可直接看到固件返回的 CMD 与结果字节
+        if (f.type === 3) {
+          this.log(
+            '录音控制族未匹配应答：3-' + f.cmd + '，载荷 ' + hexBytes(f.body)
+          );
+        }
+        return;
+      }
       const item = this.pending.splice(index, 1)[0];
       clearTimeout(item.timer);
-      item.resolve(f.body);
+      item.resolve(this._decorate(f.body, f.cmd));
     });
   }
 
-  // 协议约定：业务应答 CMD = 请求 CMD + 1（如 0-3 → 0-4、6-7 → 6-8）
-  request(type, cmd, params, timeoutMs, responseCmds) {
+  // 应答 CMD 默认查协议映射表，不再隐式套用 CMD+1（2-7→2-11 等命令会错配）。
+  // options 可为数组（简写 = responses）或对象：
+  //   { responses: number[], acceptTypeOnlyAck: boolean }
+  request(type, cmd, params, timeoutMs, options) {
     if (!this.connected) return Promise.reject(new Error('设备未连接'));
-    const expected = responseCmds || [cmd + 1];
+    const opts = Array.isArray(options)
+      ? { responses: options }
+      : Object.assign({}, options || {});
+    const expected = opts.responses || P.responsesFor(type, cmd);
+    const acceptTypeOnlyAck = opts.acceptTypeOnlyAck === true;
     const run = () => {
       if (!this.connected) throw new Error('设备未连接');
       const bytes = P.command(this.seq, type, cmd, params);
@@ -530,6 +687,7 @@ class RecorderBLE {
           type: type,
           cmd: cmd,
           responseCmds: expected,
+          acceptTypeOnlyAck: acceptTypeOnlyAck,
           resolve: resolve,
           reject: reject,
           timer: null,

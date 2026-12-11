@@ -19,6 +19,24 @@ const CMD = {
   SN_RES: [0, 13],
   AUTH: [0, 50],
   AUTH_RES: [0, 51],
+  // TYPE=0 设备名称（依据 docs/设备名称协议.md V1.0，2026-12-11）
+  // 请求 60/64 → 应答 61/65（N → N+1）；DATA 内 NAMELEN 为 2 字节小端。
+  // 注意与 TYPE=6 直传族区分：直传 SSID 长度是大端，设备名是小端。
+  DEVICE_NAME_SET: [0, 60],
+  DEVICE_NAME_SET_RES: [0, 61],
+  DEVICE_NAME_RESET: [0, 64],
+  DEVICE_NAME_RESET_RES: [0, 65],
+  // TYPE=3 录音控制（依据参考项目 docs/蓝牙录音卡通信协议.md 第 4 节）
+  // 应答 CMD = 请求 CMD + 1，应答首字节 1 表示操作成功；
+  // 注意与增益设置（3-27/3-28，成功值 0）区分。
+  RECORD_START: [3, 1],
+  RECORD_START_RES: [3, 2],
+  RECORD_STOP: [3, 3],
+  RECORD_STOP_RES: [3, 4],
+  RECORD_PAUSE: [3, 5],
+  RECORD_PAUSE_RES: [3, 6],
+  RECORD_RESUME: [3, 7],
+  RECORD_RESUME_RES: [3, 8],
   RECORD_STATUS: [3, 19],
   RECORD_STATUS_RES: [3, 20],
   GAIN: [3, 25],
@@ -232,6 +250,123 @@ function parseCapacity(body) {
   };
 }
 
+// ===== 设备名称（TYPE=0，CMD 60/64）=====
+// 需求口径：字母 / 数字 / 短横线 -，12 个字符以内。
+// 长度下限 2 沿用固件协议（[A-Za-z0-9]{2,16}，1 字符会被设备拒绝）。
+// 固件 SDK 逆向结果不含短横线（见协议文档「坑清单 #7」），因此含 - 的名称
+// 虽通过界面校验，仍需在提交前二次确认：sdkCompatible 为 false 时可能被设备拒绝。
+const DEVICE_NAME_MIN = 2;
+const DEVICE_NAME_MAX = 12;
+const DEVICE_NAME_PATTERN = /^[A-Za-z0-9-]+$/;
+const DEVICE_NAME_SDK_PATTERN = /^[A-Za-z0-9]{2,16}$/;
+
+function validateDeviceName(value) {
+  const raw = String(value == null ? '' : value);
+  const name = raw.trim();
+  const base = {
+    name: name,
+    length: name.length,
+    hasDash: name.indexOf('-') >= 0,
+    sdkCompatible: DEVICE_NAME_SDK_PATTERN.test(name),
+  };
+  if (!name) {
+    return Object.assign(base, { ok: false, reason: '请输入设备名称' });
+  }
+  if (!DEVICE_NAME_PATTERN.test(name)) {
+    return Object.assign(base, {
+      ok: false,
+      reason: '仅支持字母、数字和短横线 -',
+    });
+  }
+  if (name.length > DEVICE_NAME_MAX) {
+    return Object.assign(base, { ok: false, reason: '最多 12 个字符' });
+  }
+  if (name.length < DEVICE_NAME_MIN) {
+    return Object.assign(base, { ok: false, reason: '至少 2 个字符' });
+  }
+  if (!/[A-Za-z0-9]/.test(name)) {
+    return Object.assign(base, {
+      ok: false,
+      reason: '名称须包含至少 1 个字母或数字',
+    });
+  }
+  return Object.assign(base, { ok: true, reason: '' });
+}
+
+// 0-60 的 PARAMS：NAMELEN(2B 小端) + NAME(ASCII)。
+// DATA = [TYPE=0][CMD=60] + PARAMS，整帧长 = 10 + len(name)。
+// 校验失败直接抛错且不发帧（与协议文档「参数校验时机」一致）。
+function deviceNameParams(value) {
+  const v = validateDeviceName(value);
+  if (!v.ok) throw new Error(v.reason);
+  const out = new Uint8Array(2 + v.name.length);
+  out[0] = v.name.length & 0xff;
+  out[1] = (v.name.length >> 8) & 0xff;
+  // 已限制为 ASCII 字符集，逐字符取低字节即为 ASCII，字节数 == 字符数
+  for (let i = 0; i < v.name.length; i++) {
+    out[2 + i] = v.name.charCodeAt(i) & 0xff;
+  }
+  return out;
+}
+
+// 0-61 / 0-65 应答：DATA = [0][CMD] + STATE(1B)；STATE=0 成功，1 失败。
+// 外层 JSON 的 state 恒为 "0"，只看 device_name_state。
+function parseDeviceNameResult(body) {
+  if (!body || !body.length) {
+    return { ok: false, state: -1, unknown: true };
+  }
+  return { ok: body[0] === 0, state: body[0], unknown: false };
+}
+
+// 请求 (TYPE,CMD) → 应答 CMD 列表，按 (TYPE, 应答CMD) 匹配，不按 SEQ 匹配。
+// 协议并非一律 CMD+1：2-7→2-11、2-8→2-13、0-0 甚至没有专用应答。
+// 显式列出可避免「由请求号推应答」在真机上错配（参考项目协议文档第 2、5 节）。
+const RESPONSES = {
+  '0-1': [2],
+  '0-3': [4],
+  '0-10': [11],
+  '0-12': [13],
+  '0-50': [51],
+  '0-52': [53],
+  '0-54': [55],
+  // 设备名应答必须显式配对：设备发 0-61 不能唤醒等待 0-65 的调用
+  '0-60': [61],
+  '0-64': [65],
+  '2-7': [11],
+  '2-8': [13],
+  '3-1': [2],
+  '3-3': [4],
+  '3-5': [6],
+  '3-7': [8],
+  '3-19': [20],
+  '3-21': [22],
+  '3-23': [24],
+  '3-25': [26],
+  '3-27': [28],
+  '6-0': [1],
+  '6-5': [6],
+  '6-7': [8],
+};
+
+// 录音控制除专用应答 3-2/4/6/8 外，真机还可能回：
+//   3-0 旧版通用应答（参考项目 legacyRecord 开关）、
+//   3-1/3/5/7 设备主动上报的状态帧、
+//   DATA 仅含 TYPE=3 的 ACK（由 BLE 层单独处理）。
+// 这些都没有 result 字节，绝不能当成标准成功，必须再查 3-19 确认真实状态。
+const RECORD_CONTROL_EXTRA = [0, 1, 3, 5, 7];
+
+function responsesFor(type, cmd) {
+  return (RESPONSES[type + '-' + cmd] || [cmd + 1]).slice();
+}
+
+function recordControlResponses(cmd) {
+  const list = responsesFor(3, cmd);
+  RECORD_CONTROL_EXTRA.forEach((c) => {
+    if (list.indexOf(c) < 0) list.push(c);
+  });
+  return list;
+}
+
 function firstByteText(body) {
   return body && body.length ? String(body[0]) : '';
 }
@@ -252,6 +387,10 @@ function authKeyBytes(value) {
 module.exports = {
   UUID,
   CMD,
+  RESPONSES,
+  RECORD_CONTROL_EXTRA,
+  responsesFor,
+  recordControlResponses,
   CRC_TEST: crc16,
   toUint8,
   toBuffer,
@@ -264,6 +403,12 @@ module.exports = {
   wifiSetParams,
   parseWifiStatus,
   parseCapacity,
+  DEVICE_NAME_MIN,
+  DEVICE_NAME_MAX,
+  DEVICE_NAME_PATTERN,
+  validateDeviceName,
+  deviceNameParams,
+  parseDeviceNameResult,
   firstByteText,
   authKeyBytes,
 };

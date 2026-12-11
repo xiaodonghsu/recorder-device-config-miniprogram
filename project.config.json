@@ -20,5 +20,6 @@
     "include": []
   },
   "appid": "wxdac41943754cab2a",
-  "editorSetting": {}
+  "editorSetting": {},
+  "miniprogramRoot": "miniprogram/"
 }

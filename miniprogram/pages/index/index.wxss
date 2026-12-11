@@ -144,6 +144,25 @@
   50% { opacity: 1; }
 }
 
+/* 主动断开后的搜索页：暂停雷达动效，出现「重新连接」按钮 */
+.radar-idle .ring,
+.radar-idle .radar-sweep,
+.radar-idle .radar-core {
+  animation-play-state: paused;
+}
+.reconnect-button {
+  width: auto;
+  margin-top: 48rpx;
+  padding: 0 64rpx;
+  border: 1rpx solid rgba(255, 255, 255, 0.85);
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 28rpx;
+  line-height: 80rpx;
+}
+.reconnect-button::after { border: none; }
+
 /* ============ 主界面 ============ */
 .page-body {
   padding-bottom: 40rpx;
@@ -165,6 +184,27 @@
   font-size: 38rpx;
   font-weight: 700;
 }
+/* 设备名称：点按整行进入「设置录音卡的名字」弹层 */
+.device-name-label {
+  color: #7b8ca3;
+  font-size: 22rpx;
+  letter-spacing: 1rpx;
+}
+.device-name-row {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  margin-top: 4rpx;
+  border-radius: 10rpx;
+}
+.device-name-row-hover {
+  background-color: #eef4fb;
+}
+.device-name-edit {
+  margin-left: 18rpx;
+  color: #22538f;
+  font-size: 24rpx;
+}
 .device-meta-line {
   margin-top: 8rpx;
   color: #7b8ca3;
@@ -179,6 +219,21 @@
   background: #e6f4ea;
   color: #1b7a3d;
 }
+
+/* 设备卡片右上角：已连接徽标 + 断开连接入口 */
+.device-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.device-disconnect {
+  margin-top: 16rpx;
+  padding: 4rpx 8rpx;
+  border-radius: 8rpx;
+  color: #b42318;
+  font-size: 24rpx;
+}
+.device-disconnect-hover { background-color: #fdeaea; }
 
 /* 设备状态：一排图标+信息 */
 .status-strip {
@@ -220,6 +275,30 @@
   font-size: 20rpx;
   text-align: center;
 }
+
+/* 录音状态卡片：设备状态栏里唯一可点击项，用底色 + 一行动作提示标明可操作 */
+.status-cell-action {
+  border-radius: 16rpx;
+  background-color: #f2f7fd;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+.status-cell-hover {
+  background-color: #dce9f9;
+  transform: scale(0.96);
+}
+.status-cell-action .status-icon { background-color: #dce9f9; }
+.status-cell-action.recording .status-icon { background-color: #fbe4e4; }
+.status-cell-action.recording .status-value { color: #b42318; }
+.status-cell-action .status-action {
+  display: block;
+  margin-top: 6rpx;
+  color: #22538f;
+  font-size: 18rpx;
+  font-weight: 600;
+  text-align: center;
+}
+.status-cell-action.busy .status-action,
+.status-cell-action.busy .status-value { color: #7b8ca3; }
 
 /* WiFi 卡片 */
 .wifi-card-line {
@@ -361,6 +440,195 @@
   background: #e8eff8;
   color: #22538f;
   font-size: 24rpx;
+}
+
+/* 设备名称设置：设置页入口行 + 弹层 */
+.name-sheet {
+  max-height: 82vh;
+}
+.name-entry {
+  display: flex;
+  align-items: center;
+  margin-top: 18rpx;
+  padding: 20rpx 22rpx;
+  border: 1rpx solid #dde5ef;
+  border-radius: 12rpx;
+  background: #f8fafc;
+}
+.name-entry-label {
+  color: #46607e;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.name-entry-value {
+  flex: 1;
+  min-width: 0;
+  margin-left: 20rpx;
+  color: #12315c;
+  font-size: 26rpx;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.name-entry-arrow {
+  margin-left: 12rpx;
+  color: #7b8ca3;
+  font-size: 30rpx;
+}
+.name-current {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 18rpx 24rpx;
+  border-radius: 12rpx;
+  background: #e8eff8;
+  color: #12315c;
+  font-size: 30rpx;
+  font-weight: 700;
+  word-break: break-all;
+}
+.name-input {
+  font-weight: 600;
+  letter-spacing: 1rpx;
+}
+.name-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10rpx;
+}
+.name-counter,
+.name-rule {
+  color: #7b8ca3;
+  font-size: 22rpx;
+}
+.name-error {
+  display: block;
+  margin-top: 12rpx;
+  color: #b42318;
+  font-size: 24rpx;
+}
+.name-warn {
+  display: block;
+  margin-top: 12rpx;
+  padding: 12rpx 16rpx;
+  border-radius: 10rpx;
+  background: #fff6e6;
+  color: #a25c00;
+  font-size: 23rpx;
+  line-height: 1.6;
+}
+.reset-button {
+  margin-top: 18rpx;
+  border-radius: 12rpx;
+  background: #ffffff;
+  color: #b42318;
+  font-size: 28rpx;
+}
+.reset-button::after {
+  border: 1rpx solid #e5b4ae;
+  border-radius: 12rpx;
+}
+.reset-button[disabled] {
+  color: #9aa9bc;
+}
+.reset-button[disabled]::after {
+  border-color: #dde5ef;
+}
+.name-note {
+  margin-top: 24rpx;
+  padding: 16rpx 18rpx;
+  border-left: 4rpx solid #dde5ef;
+  border-radius: 0 10rpx 10rpx 0;
+  background: #f8fafc;
+}
+.name-note-line {
+  display: block;
+  color: #7b8ca3;
+  font-size: 22rpx;
+  line-height: 1.7;
+}
+
+/* 设置弹层底部：断开连接（危险操作，白底红字） */
+.disconnect-button {
+  margin-top: 20rpx;
+  border-radius: 12rpx;
+  background: #ffffff;
+  color: #b42318;
+  font-size: 28rpx;
+}
+.disconnect-button::after {
+  border: 1rpx solid #e5b4ae;
+  border-radius: 12rpx;
+}
+.disconnect-note {
+  display: block;
+  margin-top: 12rpx;
+  color: #7b8ca3;
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+/* 通信日志：设置页内排障入口 + 弹层 */
+.log-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 28rpx;
+  padding: 22rpx 24rpx;
+  border: 1rpx solid #dde5ef;
+  border-radius: 12rpx;
+  background: #f8fafc;
+  color: #22538f;
+  font-size: 26rpx;
+}
+.log-entry-arrow {
+  color: #7b8ca3;
+  font-size: 30rpx;
+}
+.log-sheet { max-height: 78vh; }
+.log-toolbar {
+  display: flex;
+  padding: 16rpx 0 20rpx;
+  border-bottom: 1rpx solid #edf1f6;
+}
+.log-btn {
+  margin-right: 20rpx;
+  padding: 10rpx 26rpx;
+  border: 1rpx solid #cbd9ea;
+  border-radius: 999rpx;
+  background: #e8eff8;
+  color: #12315c;
+  font-size: 24rpx;
+}
+.log-btn-mode {
+  background: #12315c;
+  border-color: #12315c;
+  color: #fff;
+}
+.log-scroll {
+  height: 54vh;
+  margin-top: 12rpx;
+}
+.log-line {
+  padding: 8rpx 0;
+  border-bottom: 1rpx dashed #edf1f6;
+  color: #33475f;
+  font-size: 22rpx;
+  line-height: 1.65;
+  word-break: break-all;
+}
+.log-empty {
+  padding: 48rpx 0;
+  color: #7b8ca3;
+  font-size: 24rpx;
+  text-align: center;
+}
+.log-note {
+  margin-top: 14rpx;
+  color: #7b8ca3;
+  font-size: 22rpx;
+  line-height: 1.6;
 }
 
 /* SSID 列表 */

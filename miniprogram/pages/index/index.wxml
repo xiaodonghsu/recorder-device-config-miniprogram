@@ -1,7 +1,7 @@
 <view class="page">
-  <!-- 搜索页：动效 + 真实扫描状态，无按钮 -->
+  <!-- 搜索页：动效 + 真实扫描状态；主动断开后切换为「已断开」态 -->
   <view class="search-screen" wx:if="{{view === 'search'}}">
-    <view class="radar">
+    <view class="radar {{disconnected ? 'radar-idle' : ''}}">
       <view class="ring ring-1"></view>
       <view class="ring ring-2"></view>
       <view class="ring ring-3"></view>
@@ -11,13 +11,18 @@
         <image class="radar-logo" src="/assets/search-logo.png" mode="aspectFill" />
       </view>
     </view>
-    <text class="search-title">正在搜索录音卡<text class="dot dot-1">·</text><text class="dot dot-2">·</text><text class="dot dot-3">·</text></text>
-    <view class="search-status">
+    <text class="search-title" wx:if="{{!disconnected}}">正在搜索录音卡<text class="dot dot-1">·</text><text class="dot dot-2">·</text><text class="dot dot-3">·</text></text>
+    <text class="search-title" wx:if="{{disconnected}}">已断开连接</text>
+    <view class="search-status" wx:if="{{!disconnected}}">
       <text class="search-count">第 {{searchRound}} 轮扫描 · 附近发现 {{foundCount}} 个设备</text>
       <text class="search-stage">{{searchStage}}</text>
     </view>
-    <view class="search-progress"><view class="search-progress-bar"></view></view>
-    <text class="search-hint">{{searchHint}}</text>
+    <view class="search-status" wx:if="{{disconnected}}">
+      <text class="search-stage">已暂停自动重连，需要时点下方按钮</text>
+    </view>
+    <view class="search-progress" wx:if="{{!disconnected}}"><view class="search-progress-bar"></view></view>
+    <text class="search-hint" wx:if="{{!disconnected}}">{{searchHint}}</text>
+    <button class="reconnect-button" wx:if="{{disconnected}}" bindtap="reconnect">重新连接</button>
   </view>
 
   <view class="page-body" wx:else>
@@ -25,12 +30,19 @@
     <view class="card device-card">
       <view class="device-top">
         <view class="device-info">
-          <text class="device-name">{{deviceName}}</text>
+          <text class="device-name-label">设备名称</text>
+          <view class="device-name-row" bindtap="openNamePanel" hover-class="device-name-row-hover" hover-stay-time="80">
+            <text class="device-name">{{deviceName}}</text>
+            <text class="device-name-edit">修改 ›</text>
+          </view>
           <text class="device-meta-line">SN：{{snText}}</text>
           <text class="device-meta-line">固件版本：{{firmwareText}}</text>
           <text class="device-meta-line">容量：{{capacityTotalText}}</text>
         </view>
-        <text class="pill pill-on">已连接</text>
+        <view class="device-actions">
+          <text class="pill pill-on">已连接</text>
+          <text class="device-disconnect" bindtap="disconnectDevice" hover-class="device-disconnect-hover" hover-stay-time="80">断开连接</text>
+        </view>
       </view>
     </view>
 
@@ -50,10 +62,16 @@
           <text class="status-value {{capacity.level}}">{{capacity.percentText}}</text>
           <text class="status-label">剩余容量</text>
         </view>
-        <view class="status-cell">
+        <view
+          class="{{recordCellClass}}"
+          bindtap="toggleRecord"
+          hover-class="status-cell-hover"
+          hover-stay-time="80"
+        >
           <view class="status-icon icon-record"></view>
           <text class="status-value">{{info.recordText}}</text>
           <text class="status-label">录音</text>
+          <text class="status-action">{{recordActionText}}</text>
         </view>
         <view class="status-cell">
           <view class="status-icon icon-gain"></view>
@@ -88,6 +106,12 @@
         <text class="sheet-close" bindtap="closeSettings">关闭 ×</text>
       </view>
 
+      <view class="name-entry" data-from="settings" bindtap="openNamePanel">
+        <text class="name-entry-label">设备名称</text>
+        <text class="name-entry-value">{{deviceName}}</text>
+        <text class="name-entry-arrow">›</text>
+      </view>
+
       <text class="field-label">WiFi 名称（SSID）</text>
       <view class="field-input with-btn" bindtap="openSsidPanel">
         <text class="field-value">{{manualSsid || '请输入或选择 SSID'}}</text>
@@ -106,6 +130,48 @@
       </view>
 
       <button class="primary-button" bindtap="applyWifi" disabled="{{busy}}">{{busy ? '正在下发…' : '下发并验证连接'}}</button>
+
+      <view class="log-entry" bindtap="openLogPanel">
+        <text>查看通信日志（排障）</text>
+        <text class="log-entry-arrow">›</text>
+      </view>
+
+      <button class="disconnect-button" bindtap="disconnectDevice">断开连接</button>
+      <text class="disconnect-note">断开后暂停自动重连，可在搜索页点「重新连接」恢复。</text>
+    </view>
+  </view>
+
+  <!-- 设备名称设置弹层：联机后点主界面「设备名称」或设置页入口打开 -->
+  <view class="mask" wx:if="{{namePanel}}" bindtap="closeNamePanel">
+    <view class="sheet name-sheet" catchtap="noop">
+      <view class="sheet-head">
+        <text class="sheet-title">设置录音卡的名字</text>
+        <text class="sheet-close" bindtap="closeNamePanel">关闭 ×</text>
+      </view>
+
+      <text class="field-label">当前名称</text>
+      <view class="name-current">{{deviceName || '--'}}</view>
+
+      <text class="field-label">新设备名称</text>
+      <input class="field-input name-input" value="{{nameInput}}" maxlength="12"
+             placeholder="2-12 位字母、数字或短横线 -" bindinput="onDeviceNameInput" />
+      <view class="name-meta">
+        <text class="name-counter">{{nameLength}}/12</text>
+        <text class="name-rule">仅字母 / 数字 / 短横线 -，2～12 位</text>
+      </view>
+      <text class="name-error" wx:if="{{nameError}}">{{nameError}}</text>
+      <text class="name-warn" wx:if="{{nameWarn}}">{{nameWarn}}</text>
+
+      <button class="primary-button" bindtap="applyDeviceName" disabled="{{!nameCanSave}}">
+        {{nameBusy ? '正在设置…' : '保存名称'}}
+      </button>
+      <button class="reset-button" bindtap="resetDeviceName" disabled="{{nameBusy}}">复位设备名字</button>
+
+      <view class="name-note">
+        <text class="name-note-line">· 设置 0-60 / 应答 0-61；复位 0-64 / 应答 0-65，均带结果码。</text>
+        <text class="name-note-line">· 长度字段为小端；固件协议 V1.0 仅接受字母/数字（2-16 位），含短横线会二次确认。</text>
+        <text class="name-note-line">· 成功后本机保存名称，设备按 deviceId 识别，改名不影响重连。</text>
+      </view>
     </view>
   </view>
 
@@ -128,6 +194,26 @@
         </view>
         <view class="empty-text" wx:if="{{wifiListState === 'ready' && wifiList.length === 0}}">未扫描到 2.4G WiFi，请手动输入 SSID。</view>
       </block>
+    </view>
+  </view>
+
+  <!-- 通信日志弹层：真机排障，可在手机上直接查看并复制发回 -->
+  <view class="mask" wx:if="{{logPanel}}" bindtap="closeLogPanel">
+    <view class="sheet sheet-list log-sheet" catchtap="noop">
+      <view class="sheet-head">
+        <text class="sheet-title">通信日志</text>
+        <text class="sheet-close" bindtap="closeLogPanel">关闭 ×</text>
+      </view>
+      <view class="log-toolbar">
+        <text class="log-btn" bindtap="copyLogs">复制</text>
+        <text class="log-btn log-btn-mode" bindtap="toggleLogMode">{{logOnlyKey ? '显示全部帧' : '仅看关键'}}</text>
+        <text class="log-btn" bindtap="clearLogs">清空</text>
+      </view>
+      <scroll-view class="log-scroll" scroll-y>
+        <view class="log-line" wx:for="{{logLines}}" wx:key="id">{{item.text}}</view>
+        <view class="log-empty" wx:if="{{logLines.length === 0}}">暂无日志。连接设备并点按录音卡片后，再回来查看。</view>
+      </scroll-view>
+      <view class="log-note">默认「仅看关键」：★ 为一次录音控制的完整链路，5s 轮询帧日志已折叠；点「显示全部帧」可查看原始应答。最新在最上，复制按时间正序。</view>
     </view>
   </view>
 </view>

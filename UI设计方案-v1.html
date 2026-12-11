@@ -83,6 +83,12 @@
   .status-cell .val{font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .status-cell .val.warn{color:var(--orange)} .status-cell .val.danger{color:var(--red)} .status-cell .val.unknown{color:var(--muted)}
   .status-cell .lbl{margin-top:2px;font-size:9px;color:var(--muted);white-space:nowrap}
+  /* 录音状态卡片：状态栏中唯一可点按项 */
+  .status-cell.tap{border-radius:8px;background:#f2f7fd;cursor:pointer}
+  .status-cell.tap .ico{background:#dce9f9}
+  .status-cell.tap .tap-hint{margin-top:3px;font-size:9px;font-weight:600;color:var(--navy2);white-space:nowrap}
+  .status-cell.tap.recording .ico{background:#fbe4e4}
+  .status-cell.tap.recording .val{color:var(--red)}
   /* WiFi 卡片：状态 + 操作按钮 */
   .wifi-card-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .wifi-card-main{display:flex;align-items:center;gap:8px;min-width:0}
@@ -110,6 +116,28 @@
   .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .tags span{background:var(--blue-soft);color:var(--navy2);border-radius:999px;padding:4px 10px;font-size:10px}
   .sheet-note{margin-top:10px;font-size:10px;color:var(--muted);line-height:1.7;border-left:3px solid var(--blue-line);padding-left:8px}
+  /* 设备名称设置（v5.1 新增） */
+  .dev-name-label{font-size:9px;color:var(--muted);letter-spacing:1px}
+  .dev-name-row{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .dev-name-row .edit{font-size:10px;color:var(--navy2);font-weight:600;white-space:nowrap}
+  .name-entry{display:flex;align-items:center;gap:8px;margin-top:10px;padding:9px 10px;border:1px solid var(--blue-line);border-radius:9px;background:#f8fafc;font-size:11px}
+  .name-entry .lbl{color:#46607e;font-weight:600;white-space:nowrap}
+  .name-entry .val{flex:1;min-width:0;text-align:right;color:var(--navy);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .name-entry .arw{color:var(--muted)}
+  .name-current{padding:8px 10px;border-radius:8px;background:var(--blue-soft);color:var(--navy);font-size:13px;font-weight:700}
+  .name-counter-row{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:10px;color:var(--muted)}
+  .name-warn{margin-top:8px;padding:7px 9px;border-radius:8px;background:#fff6e6;color:var(--orange);font-size:10px;line-height:1.6}
+  .name-error{margin-top:6px;font-size:10px;color:var(--red)}
+  .reset-btn{width:100%;height:36px;margin-top:10px;border:1px solid #e5b4ae;border-radius:9px;background:#fff;color:var(--red);font-size:12px;font-weight:600;cursor:pointer}
+  /* 主动断开 / 重新连接（v5.2 新增） */
+  .dev-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  .dev-disconnect{font-size:10px;color:var(--red);font-weight:600;cursor:pointer}
+  .disconnect-btn{width:100%;height:36px;margin-top:12px;border:1px solid #e5b4ae;border-radius:9px;background:#fff;color:var(--red);font-size:12px;font-weight:600;cursor:pointer}
+  .disconnect-note{display:block;margin-top:6px;font-size:10px;color:var(--muted);line-height:1.6}
+  .radar-idle .ring,.radar-idle .radar-core{animation-play-state:paused;opacity:.5}
+  .search-reconnect{margin-top:22px;padding:10px 34px;border:1px solid rgba(255,255,255,.85);border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+  .search-sub.red{color:#ffd6d2}
+  .frame-code{font-family:Consolas,Monaco,"Courier New",monospace;font-size:12px;background:#f4f7fb;border:1px solid var(--blue-line);border-radius:8px;padding:10px 12px;color:#12315c;overflow-x:auto;white-space:nowrap}
   .changes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
   .change{background:#fff;border:1px solid var(--blue-line);border-radius:14px;padding:16px 18px}
   .change h3{margin:0 0 8px;font-size:14px;color:var(--navy)}
@@ -133,14 +161,14 @@
   <header class="doc-head">
     <div class="eyebrow">UI DESIGN PROPOSAL</div>
     <h1>嘉环声枢 - 录音卡设置</h1>
-    <p>极简化改造设计方案 — 启动即搜索连接、自动巡检、断开自动回搜索、双入口同一设置页</p>
+    <p>极简化改造设计方案 — 启动即搜索连接、自动巡检、断开自动回搜索、双入口同一设置页、联机后可修改设备名称</p>
     <div class="meta">
-      <span>版本 v5 · 待确认</span><span>平台：微信小程序（原生）</span><span>日期：2026-12-10</span><span>基于现有 pages/index 改造</span>
+      <span>版本 v5.2 · 待确认</span><span>平台：微信小程序（原生）</span><span>日期：2026-12-11</span><span>基于现有 pages/index 改造</span><span>新增：断开连接 / 主动断开暂停重连</span>
     </div>
   </header>
 
   <h2>一、状态流转设计</h2>
-  <p class="lead">启动后全程自动，用户唯一需要操作的是点击「设置直传 WiFi」。搜索动图持续显示，直到成功建立连接为止。</p>
+  <p class="lead">启动后全程自动，联机后用户可操作「设置直传 WiFi」与「设备名称（修改 / 复位名字）」。搜索动图持续显示，直到成功建立连接为止。v5.2 起新增<b>主动断开</b>分支：断链后暂停自动重连，由用户决定是否恢复，避免刚断开就被自动搜回。</p>
   <div class="panel flow-wrap">
     <svg class="flow" viewBox="0 0 1080 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="应用状态流转图">
       <defs>
@@ -165,7 +193,7 @@
         <line x1="344" y1="85" x2="384" y2="85" stroke="#22538f" stroke-width="2" marker-end="url(#arr)"/>
         <rect x="388" y="52" width="170" height="66" rx="12" fill="#fff" stroke="#22538f" stroke-width="2"/>
         <text x="473" y="78" fill="#12315c" font-size="14" font-weight="700" text-anchor="middle">自动连接</text>
-        <text x="473" y="99" fill="#5d6f87" font-size="11" text-anchor="middle">第一个配对/匹配设备</text>
+        <text x="473" y="99" fill="#5d6f87" font-size="11" text-anchor="middle">广播指纹命中的设备</text>
 
         <line x1="558" y1="85" x2="598" y2="85" stroke="#22538f" stroke-width="2" marker-end="url(#arr)"/>
         <rect x="602" y="52" width="140" height="66" rx="12" fill="#fff" stroke="#22538f" stroke-width="2"/>
@@ -211,18 +239,31 @@
         <text x="134" y="226" fill="#a25c00" font-size="12" font-weight="700" text-anchor="middle">未搜索到 / 连接失败</text>
         <text x="134" y="245" fill="#a25c00" font-size="11" text-anchor="middle">保持动图，自动重试，无按钮</text>
 
-        <!-- 设备断开 → 自动返回搜索页（红色回流） -->
+        <!-- 被动断开 → 自动返回搜索页（红色回流） -->
         <path d="M 724 178 L 690 178 L 690 300 L 264 300 L 264 122" stroke="#b42318" stroke-width="2" stroke-dasharray="7 5" fill="none" marker-end="url(#arrRed)"/>
         <rect x="360" y="285" width="240" height="30" rx="8" fill="#fdeaea" stroke="#b42318" stroke-width="1"/>
-        <text x="480" y="305" fill="#b42318" font-size="12" font-weight="700" text-anchor="middle">设备断开连接 → 自动返回搜索页面</text>
+        <text x="480" y="305" fill="#b42318" font-size="12" font-weight="700" text-anchor="middle">被动断开 → 自动回搜索页并重连</text>
 
-        <text x="540" y="340" fill="#7b8ca3" font-size="11" text-anchor="middle">说明：搜索动图从启动显示到「连接成功」；连接成功后进入主界面；一旦断开（含主动/被动）立即回到搜索页重新自动连接。</text>
+        <text x="540" y="340" fill="#7b8ca3" font-size="11" text-anchor="middle">说明：搜索动图从启动显示到「连接成功」；被动掉线立即回搜索页自动重连；主动断开则暂停重连，搜索页出现「重新连接」，点按后恢复自动连接（见下对照表）。</text>
       </g>
     </svg>
   </div>
 
+  <div class="panel" style="margin-top:14px">
+    <b style="color:#12315c">主动断开 vs 被动掉线（v5.2 关键差异）</b>
+    <p class="lead" style="margin:10px 0 12px">原设计「任何断开都立即自动重连」会让主动断开后约 1.5s 又被自动搜回，断开按钮形同虚设。因此按<b>断开来源</b>分流，界面与 ★ 日志均可区分。</p>
+    <table>
+      <thead><tr><th>场景</th><th>触发</th><th>搜索页</th><th>自动重连</th><th>恢复方式</th></tr></thead>
+      <tbody>
+        <tr><td>被动掉线</td><td>BLE 连接状态回调（信号丢失 / 设备关机 / 异常断开）</td><td>屏 ① 正常雷达动图 + 轮次状态</td><td class="ok">保持（1.5s 后重试，无限循环）</td><td>自动</td></tr>
+        <tr><td>主动断开</td><td>设备卡片 / 设置面板「断开连接」→ 二次确认 → <code>ble.disconnect()</code></td><td>屏 ⑤ 标题「已断开连接」、雷达暂停、隐藏轮次 / 进度 / 提示</td><td><b style="color:#b42318">暂停</b></td><td>点「重新连接」→ 清标记 → 恢复自动搜索重连</td></tr>
+      </tbody>
+    </table>
+    <p class="lead" style="margin:12px 0 0">实现要点：页面实例 <code>userDisconnected</code> 标记 + 视图 <code>disconnected</code>；<code>handleDisconnect()</code> 按标记分支；<code>afterConnected()</code> 成功后清标记，避免后续被动掉线被误判为主动断开。<code>ble.disconnect()</code> 会先把 <code>connected</code> 置 false，底层回调不会再触发一次 <code>onDisconnect</code>，故由页面显式调用 <code>handleDisconnect()</code> 重置全部弹层、定时器与轮询数据；<code>startPoll()</code> 另加断连守卫。</p>
+  </div>
+
   <h2>二、界面设计稿</h2>
-  <p class="lead">三张稿对应：① 搜索 / 连接中　② 已连接（主界面）　③ 设置界面。动图在稿 ① 中以动画呈现（非静态截图）。</p>
+  <p class="lead">五张稿对应：① 搜索 / 连接中　② 已连接（主界面）　③ 设置直传 WiFi　④ 设置录音卡的名字　⑤ 主动断开后的搜索页。动图在稿 ① 中以动画呈现（非静态截图），稿 ⑤ 中雷达动效暂停。</p>
 
   <div class="screens">
 
@@ -247,8 +288,9 @@
         · 无按钮、无设备列表、无计时/倒计时，全屏只有动图与标题。<br />
         · 雷达中心使用 background.png 图标（位于「正在搜索录音卡…」上方）。<br />
         · 已清除「将自动连接第一个配对设备」描述及所有时间显示。<br />
+        · 按广播指纹（Flags 0x06 / UUID AE20 / 厂商 D530 / 完整名称）锁定录音卡，不受周边设备数量与信号强弱影响。<br />
         · 未发现设备或连接失败时保持动图并自动循环重试。<br />
-        · <b style="color:#b42318">设备断开后自动回到本页</b>，重新搜索连接。
+        · <b style="color:#b42318">被动断开后自动回到本页</b>并重新搜索连接；<b>用户主动断开</b>时切到屏 ⑤：暂停自动重连，出现「重新连接」按钮。
       </div>
     </div>
 
@@ -263,12 +305,13 @@
           <div class="m-card">
             <div class="dev-top">
               <div>
-                <div class="dev-name">L09-2409A132</div>
+                <div class="dev-name-label">设备名称</div>
+                <div class="dev-name-row"><div class="dev-name">L09-2409A132</div><span class="edit">修改 ›</span></div>
                 <div class="dev-sub">SN：L09A240900132</div>
                 <div class="dev-sub">固件版本：v1.2.6</div>
                 <div class="dev-sub">容量：32.00G</div>
               </div>
-              <span class="pill on">已连接</span>
+              <div class="dev-actions"><span class="pill on">已连接</span><span class="dev-disconnect">断开连接</span></div>
             </div>
           </div>
 
@@ -277,7 +320,7 @@
             <div class="status-strip">
               <div class="status-cell"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10v4"/><path d="M6 10h8v4H6z" fill="currentColor" stroke="none"/></svg></div><div class="val">78%</div><div class="lbl">电量</div></div>
               <div class="status-cell"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></div><div class="val">82%</div><div class="lbl">剩余容量</div></div>
-              <div class="status-cell"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div><div class="val">未录</div><div class="lbl">录音</div></div>
+              <div class="status-cell tap"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div><div class="val">未录</div><div class="lbl">录音</div><div class="tap-hint">点按开始</div></div>
               <div class="status-cell"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#fff"/><circle cx="15" cy="12" r="2" fill="#fff"/><circle cx="8" cy="18" r="2" fill="#fff"/></svg></div><div class="val">中</div><div class="lbl">增益</div></div>
             </div>
           </div>
@@ -305,12 +348,16 @@
       <div class="panel" style="margin-top:12px;padding:12px 14px;font-size:12px;color:#5d6f87">
         <b style="color:#12315c">交互说明</b><br />
         · 设备名称卡片承载<b>固定参数</b>：SN、固件版本、容量（总容量），仅连接成功后读取一次。<br />
+        · <b>点按「设备名称」行（含「修改 ›」）打开屏 ④ 弹层</b>：联机后可设置新名称或复位为出厂默认名；设置过的名称按 deviceId 缓存在本机，改名不影响自动重连。<br />
         · <b>已去掉「免授权」描述</b>（授权逻辑仍按 L09 前缀自动判断，但界面不展示）。<br />
         · 设备状态卡改为<b>一排图标+信息</b>，仅 4 项<b>变化参数</b>：电量 / 剩余容量 / 录音 / 增益。<br />
         · 「剩余容量」与其他项一致为<b>小图标 + 数值</b>，显示剩余百分比（由容量应答 remaining/total 计算）；≤20% 橙色、≤10% 红色预警，无数据/读取失败显示「--」。<br />
         · 这 4 项 + 直传 WiFi 状态统一按 <b>5s</b> 刷新一次；界面不显示刷新提示与更新时间。<br />
+        · 「录音」是状态栏<b>唯一可点按项</b>：未录音 → 下发 3-1 <b>开始录音</b>；录音中 / 已暂停 → 下发 3-3 <b>结束并保存</b>。不再只看应答结果字节，<b>统一以 3-19 查到的真实状态为最终判据</b>（开始期望 1、结束期望 2）；等待应答超时也先查状态，设备已执行即显示成功，不再误报超时。处理中显示「正在切换…」并禁用连点，状态未知时先补查再判向。<br />
+        · 设备主动上报机身录音事件（3-1/3/5/7）时实时同步录音状态与点击动作提示。<br />
         · WiFi 用一张卡片：已连接显示「已连接 xxxxx [更改]」，未连接显示「未连接 [设置]」。<br />
-        · 「更改」与「设置」指向<b>同一个</b>设置界面（屏 ③）。
+        · 「更改」与「设置」指向<b>同一个</b>设置界面（屏 ③）。<br />
+        · <b>「已连接」徽标下新增「断开连接」入口</b>（v5.2）：仅联机后出现，点按先弹二次确认，确认后断开且<b>暂停自动重连</b>，进入屏 ⑤；设置面板底部有同一功能的按钮入口。
       </div>
     </div>
 
@@ -321,13 +368,15 @@
         <div class="statusbar on-navy" style="background:#12315c"><span></span><span></span></div>
         <div class="appbar">嘉环声枢 - 录音卡设置</div>
         <div class="phone-body">
-          <div class="m-card"><div class="dev-top"><div><div class="dev-name">L09-2409A132</div><div class="dev-sub">SN：L09A240900132</div><div class="dev-sub">固件版本：v1.2.6</div><div class="dev-sub">容量：32.00G</div></div><span class="pill on">已连接</span></div></div>
+          <div class="m-card"><div class="dev-top"><div><div class="dev-name-label">设备名称</div><div class="dev-name-row"><div class="dev-name">L09-2409A132</div><span class="edit">修改 ›</span></div><div class="dev-sub">SN：L09A240900132</div><div class="dev-sub">固件版本：v1.2.6</div><div class="dev-sub">容量：32.00G</div></div><span class="pill on">已连接</span></div></div>
           <div class="m-card" style="opacity:.45"><div class="m-card-head"><b>直传 WiFi 状态</b></div><div class="wifi-card-line"><span class="wifi-state-txt on">已连接 Studio-2.4G</span><button class="mini-btn">更改</button></div></div>
         </div>
 
         <div class="mask">
           <div class="sheet">
             <div class="sheet-head"><b>设置直传 WiFi</b><span>关闭 ×</span></div>
+
+            <div class="name-entry"><span class="lbl">设备名称</span><span class="val">L09-2409A132</span><span class="arw">›</span></div>
 
             <label class="f-label">WiFi 名称（SSID）</label>
             <div class="f-input with-btn"><span>Studio-2.4G</span><span class="ghost">选择 SSID ›</span></div>
@@ -342,6 +391,9 @@
             </div>
 
             <button class="primary" style="margin-top:18px">下发并验证连接</button>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding:10px 12px;border:1px solid #dde5ef;border-radius:8px;background:#f8fafc;color:#22538f;font-size:12px">查看通信日志（排障）<span style="color:#7b8ca3">›</span></div>
+            <button class="disconnect-btn">断开连接</button>
+            <span class="disconnect-note">断开后暂停自动重连，可在搜索页点「重新连接」恢复。</span>
             <div class="sheet-note">
               · 已隐藏「验证通过后缓存密码到本地及云端」勾选项<br />
               · 点击「选择 SSID」沿用现有 WiFi 列表弹层<br />
@@ -353,40 +405,201 @@
       <div class="panel" style="margin-top:12px;padding:12px 14px;font-size:12px;color:#5d6f87">
         <b style="color:#12315c">交互说明</b><br />
         · WiFi 卡片的「更改」（已连接时）与「设置」（未连接时）打开<b>同一个</b>设置界面。<br />
+        · 面板顶部新增「设备名称」入口行：点按后关闭本面板并打开屏 ④（避免两层遮罩叠加），与主界面「设备名称」行效果一致。<br />
         · 复用现有设置表单，改为底部弹层，关闭后回到屏 ②。<br />
         · 面板内保留必要的「下发并验证」与「选择 SSID」。<br />
-        · 缓存密码勾选项从界面移除（内部仍保留本地缓存用于免输密码）。
+        · 缓存密码勾选项从界面移除（内部仍保留本地缓存用于免输密码）。<br />
+        · 底部新增「查看通信日志（排障）」入口：打开日志弹层，默认<b>仅看关键事件</b>（★ 为一次录音控制的完整链路），可切「显示全部帧」查看 5s 轮询原始应答；「复制」按时间正序，直接粘贴发回。主界面仍不展示日志卡片。<br />
+        · <b>底部新增「断开连接」按钮</b>（v5.2，白底红字危险样式）：与屏 ② 设备卡片的断开入口共用同一二次确认流程；确认后关闭本面板、断开 BLE 并进入屏 ⑤。按钮下方一行小字说明「暂停自动重连」。
+      </div>
+    </div>
+
+    <!-- 屏 4 -->
+    <div class="screen-col">
+      <div class="screen-label"><i>4</i>设置录音卡的名字（v5.1 新增）</div>
+      <div class="phone">
+        <div class="statusbar on-navy" style="background:#12315c"><span></span><span></span></div>
+        <div class="appbar">嘉环声枢 - 录音卡设置</div>
+        <div class="phone-body">
+          <div class="m-card"><div class="dev-top"><div><div class="dev-name-label">设备名称</div><div class="dev-name-row"><div class="dev-name">L09-2409A132</div><span class="edit">修改 ›</span></div><div class="dev-sub">SN：L09A240900132</div><div class="dev-sub">固件版本：v1.2.6</div></div><span class="pill on">已连接</span></div></div>
+          <div class="m-card" style="opacity:.45"><div class="m-card-head"><b>设备状态</b></div><div class="status-strip"><div class="status-cell"><div class="ico"></div><div class="val">78%</div><div class="lbl">电量</div></div><div class="status-cell"><div class="ico"></div><div class="val">82%</div><div class="lbl">剩余容量</div></div><div class="status-cell"><div class="ico"></div><div class="val">未录</div><div class="lbl">录音</div></div><div class="status-cell"><div class="ico"></div><div class="val">中</div><div class="lbl">增益</div></div></div></div>
+        </div>
+
+        <div class="mask">
+          <div class="sheet">
+            <div class="sheet-head"><b>设置录音卡的名字</b><span>关闭 ×</span></div>
+
+            <label class="f-label">当前名称</label>
+            <div class="name-current">L09-2409A132</div>
+
+            <label class="f-label">新设备名称</label>
+            <div class="f-input">L09-Studio</div>
+            <div class="name-counter-row"><span>10/12</span><span>仅字母 / 数字 / 短横线 -，2～12 位</span></div>
+            <div class="name-warn">固件协议仅接受字母/数字，含短横线 - 的名称可能被设备拒绝（下发前二次确认）</div>
+
+            <button class="primary" style="margin-top:14px">保存名称</button>
+            <button class="reset-btn">复位设备名字</button>
+            <div class="sheet-note">
+              · 设置 0-60 / 应答 0-61；复位 0-64 / 应答 0-65，均带 1B 结果码<br />
+              · 长度字段小端；成功后本机按 deviceId 缓存名称<br />
+              · 复位为出厂默认名，重连扫描广播后自动刷新
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:12px;padding:12px 14px;font-size:12px;color:#5d6f87">
+        <b style="color:#12315c">交互说明</b><br />
+        · <b>仅联机后可打开</b>：主界面点「设备名称」行，或设置面板顶部点「设备名称」入口。<br />
+        · 输入框 <b>maxlength=12</b>，实时校验：空白 / 非法字符 / 少于 2 位 / 超过 12 位 / 全为短横线均<b>禁止保存</b>并显示原因；合法时显示「n/12」计数。<br />
+        · 含短横线时显示橙色兼容提示，点保存后弹二次确认（固件 SDK 正则仅 [A-Za-z0-9]{2,16}）。<br />
+        · 「复位设备名字」先弹确认框，成功才清除本机名称缓存；复位应答带结果码，可区分成败。<br />
+        · 保存 / 复位期间按钮禁用防连点；★ 标记的完整链路写入通信日志，便于真机确认固件应答 CMD 与 STATE。
+      </div>
+    </div>
+
+    <!-- 屏 5 -->
+    <div class="screen-col">
+      <div class="screen-label"><i>5</i>主动断开后 · 搜索页（v5.2 新增）</div>
+      <div class="phone">
+        <div class="search-screen">
+          <div class="statusbar"><span></span><span></span></div>
+          <div class="radar radar-idle">
+            <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
+            <div class="radar-core" style="display:flex;align-items:center;justify-content:center;color:#cfe0f5;font-size:12px;font-weight:700">已断开</div>
+          </div>
+          <div class="search-title">已断开连接</div>
+          <div class="search-sub red">已暂停自动重连，需要时点下方按钮</div>
+          <button class="search-reconnect">重新连接</button>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:12px;padding:12px 14px;font-size:12px;color:#5d6f87">
+        <b style="color:#12315c">交互说明</b><br />
+        · 仅在<b>用户主动断开</b>后出现；被动掉线仍是屏 ① 的自动重连态。<br />
+        · 雷达动效暂停，隐藏「第 N 轮扫描 / 进度条 / 提示语」，避免误以为仍在搜索。<br />
+        · <b>不自动重连</b>：等待用户点「重新连接」；点按后清除主动断开标记并恢复自动搜索重连（含失败无限重试）。<br />
+        · 断开与恢复动作均写入 ★ 通信日志；进入本页时主界面所有弹层、定时器与轮询数据已重置。
       </div>
     </div>
 
   </div>
 
-  <h2>三、需求对照表</h2>
+  <h2>三、搜索判据：广播指纹（办公场所密集广播场景）</h2>
+  <p class="lead">真机在办公场所测试时，周边蓝牙广播数量过多，录音卡信号强度不足以排进「信号前 4 强」，界面一直停在「正在核对 AE20 服务」。因此改为按广播内容精确匹配，命中即尝试连接，不再依赖 RSSI 排序。</p>
+  <div class="panel">
+    <table>
+      <thead><tr><th>AD Type</th><th>要求</th><th>微信小程序字段 / 解析方式</th><th>兼容说明</th></tr></thead>
+      <tbody>
+        <tr><td>0x01 Flags</td><td>值 = <b>0x06</b></td><td>官方未单独暴露该段；仅当 advertisData 为完整广播 TLV 时解析 0x01</td><td>不可见时不拦截（能被扫描到即处于可发现态），诊断日志标记「Flags=不可见」；可见但不为 0x06 则判为不匹配</td></tr>
+        <tr><td>0x02 Service UUID</td><td>包含 <b>0xAE20</b></td><td>advertisServiceUUIDs；并解析原始广播 0x02/0x03 段（小端 20 AE）与 serviceData 键</td><td>兼容短 UUID「AE20」与完整 UUID「0000AE20-0000-1000-8000-00805F9B34FB」；已修正旧代码误用 serviceUuids 字段名的问题</td></tr>
+        <tr><td>0xFF Manufacturer Data</td><td>公司标识 = <b>0xD530</b></td><td>advertisData：优先按 0xFF 段解析公司 ID（小端 30 D5），兼容大端 D5 30</td><td>Android 会合并广播包与 Scan Response 的厂商段且顺序可能与 iOS 相反，故在整个字节序列中检索，不只取前 2 字节</td></tr>
+        <tr><td>0x09 Complete Local Name</td><td>存在完整名称</td><td>localName（微信将 0x08/0x09 归一化为 LocalName）；原始广播含 0x09 段时直接取用</td><td>名称可被修改，仅要求「存在」，不再按 L09/CB08/QS668/CAC10 前缀硬过滤</td></tr>
+      </tbody>
+    </table>
+    <p class="lead" style="margin:16px 0 0">置信分层与连接顺序：已配对 deviceId（4）＞ 四项广播指纹严格命中（3）＞ 广播含 AE20（2）＞ 厂商 0xD530（1）＞ 名称匹配（0，<b>不直接连接</b>，需经 AE20 服务核对）。<b>RSSI 仅在同一置信度内排序</b>；命中即提前结束扫描（严格命中 0.6s，其余 1.5s），不再为「按信号择优」等满 10s。微信分批给出的广播字段会累积合并后重判。</p>
+    <p class="lead" style="margin:10px 0 0">兜底：仅当本机微信完全不返回广播字段，或存在部分指纹命中时，才按 AE20 服务核对候选；候选取消 RSSI ≥ -90 硬过滤，改用跨轮轮换游标覆盖更多设备。若广播字段可见但无任何特征，则不连接任何设备、直接重新扫描。扫描日志会输出指纹命中统计与候选广播十六进制前缀，便于真机定位。</p>
+  </div>
+
+  <h2>四、录音控制应答与状态确认（真机超时修复）</h2>
+  <p class="lead">真机反馈：点按开始 / 结束录音后界面报「等待应答超时」，但录音卡实际已经执行。核实参考项目协议文档与 README 后确认：请求 CMD 与应答 CMD <b>并非一律 +1</b>，且目标固件可能返回旧版通用应答或仅含 TYPE 的 ACK；旧实现只认 3-2 / 3-4 并强校验结果字节为 1，导致误报超时。</p>
+  <div class="panel">
+    <table>
+      <thead><tr><th>请求</th><th>标准应答</th><th>真机可能返回</th><th>处理方式</th></tr></thead>
+      <tbody>
+        <tr><td>3-1 开始录音</td><td><b>3-2</b>（1B，1 成功）</td><td>旧版 3-0 通用应答 / 主动上报 3-1 / DATA 仅含 TYPE=3 的 ACK / 完全无应答</td><td>可接受集合 [2, 0, 1, 3, 5, 7]；非标准帧仅视为「设备已受理」</td></tr>
+        <tr><td>3-3 结束并保存</td><td><b>3-4</b>（1B，1 成功）</td><td>旧版 3-0 通用应答 / 主动上报 3-3 / DATA 仅含 TYPE=3 的 ACK / 完全无应答</td><td>可接受集合 [4, 0, 1, 3, 5, 7]；非标准帧仅视为「设备已受理」</td></tr>
+        <tr><td>3-19 查询状态</td><td><b>3-20</b>（1 录音中 / 2 未录音 / 3 暂停）</td><td>—</td><td><b>最终判据</b>：开始期望 1、结束期望 2；命中即判成功并刷新卡片，不再弹「超时」</td></tr>
+      </tbody>
+    </table>
+    <p class="lead" style="margin:16px 0 0">协议层建立<b>显式应答映射表</b>（RESPONSES），不再由请求号推导：2-7→2-11、2-8→2-13、0-0 无专用应答。BLE 层按 (TYPE, 应答CMD) 匹配、不按 SEQ；未匹配的 TYPE=3 帧会打印 CMD 与载荷十六进制，便于真机确认固件实际返回。<b>本轮真机日志新发现：</b>设备对每一个业务应答都会先发一个 <code>DATA=[0x03]</code> 的 TYPE-only ACK 帧（LEN=1，TYPE 恒为 3，不随请求 TYPE 变化），且常与真正的应答打包在同一次通知里连发。若 ACK 一到就消费 pending，紧随其后的 3-2/3-4/3-0 会变成「未匹配应答」，标准成功判据永远失效；现改为 ACK <b>只标记已受理并把等待窗口缩短到 900ms</b>，不消费 pending，窗口内业务应答正常匹配，窗口内无业务应答才以 ACK 身份结束等待并查 3-19。</p>
+    <p class="lead" style="margin:10px 0 0">控制期间暂停 5s 轮询，避免轮询命令在串行请求队列里插队、拖慢 3-19 确认。仅当 3-19 也取不到有效状态、且未收到标准成功应答时才提示「结果未确认」；收到标准成功应答但状态查询失败时仍按成功处理。</p>
+    <table style="margin-top:14px">
+      <thead><tr><th>真机日志行（本轮回传）</th><th>对应请求</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td>3-ACK（DATA 仅 1 字节，TYPE 恒为 3）</td><td>每个应答前的伴随帧</td><td>ACK，不作成功判据；只把等待窗口缩到 900ms</td></tr>
+        <tr><td>6-8（19B）</td><td>6-7 WIFI_GET</td><td>直传 WiFi 状态</td></tr>
+        <tr><td>0-2（8B）</td><td>0-1 CAPACITY</td><td>剩余 / 总容量，parseCapacity 需 ≥8B ✓</td></tr>
+        <tr><td>0-4（1B）</td><td>0-3 BATTERY</td><td>电量百分比</td></tr>
+        <tr><td>3-20（1B）</td><td>3-19 RECORD_STATUS</td><td>录音状态，控制命令的最终判据</td></tr>
+        <tr><td>3-26（1B）</td><td>3-25 GAIN</td><td>增益</td></tr>
+      </tbody>
+    </table>
+    <p class="lead" style="margin:10px 0 0">上述 6 行按 5s 周期循环，属于<b>待机轮询</b>：连接、组帧、CRC 与显式应答映射全部正常，且 3-19→3-20 链路通畅，因此「以状态确认兜底」在真机可行。该片段不含任何录音控制事件，须在点按录音卡片后<b>立即</b>复制日志才能看到 ★ 链路。</p>
+    <p class="lead" style="margin:10px 0 0"><b>日志在哪看：</b>① Console（开发者工具「真机调试」或真机 vConsole）：关键事件前缀 <b>[录音卡]</b>，高频轮询帧前缀 <b>[录音卡·帧]</b>，可按前缀过滤；② 小程序「设置 / 更改」→「查看通信日志（排障）」：环形缓冲 400 条，<b>默认仅看关键事件</b>（★ 标记一次录音控制的「下发 → 应答 → 3-19 状态 → 结果」完整链路），点「显示全部帧」可看原始应答，「复制」按时间正序。AuthKey 等 64 位十六进制密钥自动脱敏。</p>
+  </div>
+
+  <h2>五、设备名称设置（TYPE=0，CMD 60/64）</h2>
+  <p class="lead">联机后点「设备名称」打开弹层，设置新名字或复位为出厂默认名。协议依据 <b>docs/设备名称协议.md V1.0（2026-12-11）</b>：设备名属于 <b>TYPE=0 控制命令族</b>，请求 CMD 60 / 64，应答 CMD 61 / 65（N → N+1），都是「发一帧 → 等一帧 → 解析 1 个结果码」的同步往返。</p>
+  <div class="panel">
+    <table>
+      <thead><tr><th>操作</th><th>请求 / 应答</th><th>DATA 载荷</th><th>帧长</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>设置名称</td><td><b>0-60 → 0-61</b></td><td>00 3C ‖ NAMELEN(2B <b>小端</b>) ‖ NAME(ASCII)</td><td>10 + len(name)</td><td>STATE 1B：0 成功 / 1 失败</td></tr>
+        <tr><td>复位名称</td><td><b>0-64 → 0-65</b></td><td>00 40（无载荷）</td><td>8B 整帧</td><td>STATE 1B：0 成功 / 1 失败</td></tr>
+      </tbody>
+    </table>
+    <div class="frame-code" style="margin-top:14px">5A 00 E1 0F 0B 00 00 3C 07 00 4C 30 39 44 65 6D 6F　← setDeviceName("L09Demo")，与 Android SDK 逐字节一致</div>
+    <div class="frame-code" style="margin-top:8px">5A 01 AC A5 02 00 00 40　← resetDeviceName()，8B 整帧　｜　5A 09 1B 9D 03 00 00 3D 00 ← 0-61 成功</div>
+    <p class="lead" style="margin:14px 0 0"><b>关键坑位：</b>① 长度字段是<b>小端</b>（07 00），与同 SDK 的 TYPE=6 直传族 SSID 长度<b>大端</b>（00 07）相反，抄错设备就解不出长度；② 设备名不是 TYPE=6；③ <b>0-65 带结果码</b>，与 6-6 ResetWifi（无结果码）不同，复位可区分成败；④ 应答按 (TYPE, CMD) 显式配对，设备发 0-61 不能唤醒等待 0-65 的调用；⑤ 外层 JSON 的 state 恒为 "0"，只看 device_name_state。</p>
+    <table style="margin-top:14px">
+      <thead><tr><th>校验项</th><th>小程序规则（需求）</th><th>固件 SDK 规则（协议）</th><th>处理</th></tr></thead>
+      <tbody>
+        <tr><td>字符集</td><td>[A-Za-z0-9-]（含短横线）</td><td>[A-Za-z0-9]{2,16}（<b>不含 - / _</b>，L09-Demo 会被拒绝）</td><td>含 - 时橙色提示 + 下发前二次确认</td></tr>
+        <tr><td>长度</td><td>≤ 12 字符</td><td>2～16 字符</td><td>取交集 2～12；1 字符与 13+ 字符禁止保存</td></tr>
+        <tr><td>其他</td><td>空白 / 中文 / 空格 / 下划线 / 全短横线拒绝</td><td>Android SDK 层不校验，校验发生在 EventBus 主线程，调用方捕获不到</td><td>组帧前本地校验，失败<b>不发帧</b></td></tr>
+      </tbody>
+    </table>
+    <p class="lead" style="margin:12px 0 0"><b>界面与状态：</b>设置成功后把名称按 <code>deviceId</code> 写入本机缓存（键 <code>recorder_device_name_v1</code>），广播名尚未刷新时界面仍显示新名；设备识别始终按 deviceId，<b>改名不影响自动重连</b>。复位成功清除缓存，界面暂显「录音卡」，重连扫描广播后自动刷新为出厂默认名（微信侧无读取 GAP 名称的接口）。保存 / 复位期间禁用按钮防连点，★ 标记的「下发 → 应答 → 结果」链路写入通信日志，真机可据此确认固件返回的 CMD 与 STATE。</p>
+  </div>
+
+  <h2>六、主动断开与自动重连（v5.2 新增）</h2>
+  <p class="lead">需求：联机后在录音卡设置中提供「断开连接」按钮，断开当前蓝牙卡的连接。实现时须解决一个隐含冲突——现有 <code>handleDisconnect()</code> 无条件调用 <code>scheduleRetry()</code>，约 1.5s 后自动重连会让「断开」立刻失效。</p>
+  <div class="panel">
+    <table>
+      <thead><tr><th>环节</th><th>实现</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>入口</td><td>设备卡片「已连接」徽标下的文字入口 + 设置面板底部「断开连接」按钮</td><td>两处共用 <code>disconnectDevice()</code>；主界面与设置面板仅在联机态渲染，天然满足「已连接后」</td></tr>
+        <tr><td>二次确认</td><td><code>wx.showModal</code>：确认文案含「不会自动重连」，确认按钮红色</td><td>避免误触直接断链；取消不产生任何副作用</td></tr>
+        <tr><td>断链</td><td><code>confirmDisconnect()</code>：先置 <code>userDisconnected=true</code> → <code>ble.disconnect()</code> → 显式 <code>handleDisconnect()</code></td><td><code>ble.disconnect()</code> 已具备清 pending / 停扫描 / <code>closeBLEConnection</code> / 置空 deviceId；它先把 <code>connected</code> 置 false，底层状态回调不会再触发一次 <code>onDisconnect</code></td></tr>
+        <tr><td>抑制重连</td><td><code>handleDisconnect()</code> 按 <code>userDisconnected</code> 分支：主动 → 不调用 <code>scheduleRetry()</code></td><td>被动掉线分支保持原逻辑不变；主动分支把搜索页 stage 置「已主动断开，未自动重连」</td></tr>
+        <tr><td>界面重置</td><td>关闭 settings / ssid / name / log 全部弹层，清空轮询数据，<code>view='search'</code>、<code>disconnected=true</code></td><td>与被动断开共用同一套重置，不重复代码</td></tr>
+        <tr><td>恢复</td><td>屏 ⑤「重新连接」→ <code>reconnect()</code> 清标记 → <code>startAutoConnect()</code></td><td>之后回到「失败无限自动重试」语义；<code>afterConnected()</code> 成功后再清一次标记，避免残留</td></tr>
+      </tbody>
+    </table>
+    <p class="lead" style="margin:14px 0 0"><b>关键不变量：</b>① 被动掉线行为完全不变，仍自动重连；② 主动断开后不会遗留扫描 / 轮询定时器（<code>clearTimers()</code> 清理，<code>startPoll()</code> 另加 <code>if (!ble.connected) return</code> 守卫）；③ 断开 / 恢复各写一条 ★ 日志，真机可在「查看通信日志」中复制核对；④ <b>不改动 <code>ble.js</code></b>，复用既有 <code>disconnect()</code>。</p>
+  </div>
+
+  <h2>七、需求对照表</h2>
   <div class="panel">
     <table>
       <thead><tr><th>需求</th><th>设计方案</th><th>状态</th></tr></thead>
       <tbody>
         <tr><td>启动自动搜索</td><td>onLoad 中直接调用扫描，无需点击；持续循环直到连接成功</td><td class="ok">已覆盖</td></tr>
-        <tr><td>自动连接第一个配对设备</td><td>扫描结果按匹配规则（AE20 服务 / L09·CB08·QS668·CAC10 前缀）过滤，连接第 1 个</td><td class="ok">已覆盖</td></tr>
+        <tr><td>自动连接录音卡</td><td>按广播指纹（Flags 0x06 / UUID 0xAE20 / 厂商 0xD530 / 完整名称）锁定设备，置信度优先于 RSSI；命中即提前结束扫描并连接，已配对 deviceId 仍最高优先</td><td class="ok">已覆盖</td></tr>
         <tr><td>L09 不授权，其他授权</td><td>连接成功后读取 deviceName，前缀为 L09 则跳过 AuthKey；其余自动授权</td><td class="ok">已覆盖</td></tr>
         <tr><td>搜索动图</td><td>全屏海军蓝渐变 + 三层雷达波纹 + 中心使用 background.png 图标，文案「正在搜索录音卡…」在图标下方</td><td class="ok">已覆盖</td></tr>
         <tr><td>搜索页清除时间/描述</td><td>移除计时、倒计时与「将自动连接第一个配对设备」描述，仅留动图与标题</td><td class="ok">已覆盖</td></tr>
-        <tr><td>断开自动返回搜索页</td><td>监听 BLE 连接断开（主动/被动/异常），立即回到搜索动图页并重新自动连接（流程图中红色虚线）</td><td class="ok">已覆盖</td></tr>
+        <tr><td>断开自动返回搜索页（被动）</td><td>监听 BLE 连接断开事件（信号丢失 / 异常），立即回到搜索动图页并自动重连（流程图中红色虚线）</td><td class="ok">已覆盖</td></tr>
+        <tr><td>断开连接按钮</td><td>联机后设备卡片「已连接」徽标下与设置面板底部各一个入口，共用二次确认；确认后 <code>ble.disconnect()</code> 断开当前蓝牙卡连接</td><td class="ok">已覆盖</td></tr>
+        <tr><td>主动断开后不再自动连回</td><td>按断开来源分流：主动断开暂停自动重连，搜索页显示「已断开连接」+「重新连接」按钮（屏 ⑤）；被动掉线保持自动重连；点「重新连接」后恢复自动重试语义</td><td class="ok">已覆盖</td></tr>
         <tr><td>连接后显示设备名称</td><td>主界面顶部卡片大字显示设备名与连接时间</td><td class="ok">已覆盖</td></tr>
         <tr><td>固定参数归入设备卡片</td><td>SN、固件版本、容量（总容量）放在设备名称卡片，仅连接成功后读取一次，不参与轮询</td><td class="ok">已覆盖</td></tr>
         <tr><td>设备状态一排图标+信息</td><td>仅保留变化参数 电量/剩余容量/录音/增益 共 4 项横向一排</td><td class="ok">已覆盖</td></tr>
+        <tr><td>点按录音状态卡片切换录音</td><td>「录音」为状态栏唯一可点击项：未录音下发 3-1 开始录音，录音中/已暂停下发 3-3 结束并保存；显式列出可接受应答 CMD（含旧版 3-0 / 主动上报 / 仅 TYPE ACK），统一以 3-19 真实状态为最终判据；忙碌中禁用重复点击，超时不误报、按真实状态确认</td><td class="ok">已覆盖</td></tr>
         <tr><td>剩余容量显示为百分比</td><td>与其他项一致用小图标 + 数值呈现剩余百分比（remaining/total）；≤20% 橙、≤10% 红预警，无数据显示「--」</td><td class="ok">已覆盖</td></tr>
         <tr><td>去掉免授权描述</td><td>设备卡片移除「免授权 / 已授权」文字，授权逻辑仍按 L09 前缀自动执行</td><td class="ok">已覆盖</td></tr>
         <tr><td>WiFi 状态一张卡片</td><td>已连接：「已连接 xxxxx [更改]」；未连接：「未连接 [设置]」</td><td class="ok">已覆盖</td></tr>
         <tr><td>更改与设置同一界面</td><td>两个入口均打开同一个设置界面（底部弹层）</td><td class="ok">已覆盖</td></tr>
         <tr><td>自动获取状态 / WiFi</td><td>连接成功后立即各拉取一次，随后进入定时轮询</td><td class="ok">已覆盖</td></tr>
-        <tr><td>轮询 5s（不显示刷新提示）</td><td>电量/剩余容量/增益/录音状态 + 直传 WiFi 状态统一 5s 刷新一次；SN、固件版本、容量只在连接后读一次；界面不显示刷新提示与更新时间</td><td class="ok">已覆盖</td></tr>
+        <tr><td>轮询 5s（不显示刷新提示）</td><td>电量/剩余容量/增益/录音状态 + 直传 WiFi 状态统一 5s 刷新一次；录音状态另可由点按切换与设备主动上报（3-1/3/5/7）实时更新；SN、固件版本、容量只在连接后读一次；界面不显示刷新提示与更新时间</td><td class="ok">已覆盖</td></tr>
         <tr><td>隐藏缓存密码勾选项</td><td>界面移除该行；内部本地缓存保留用于自动填充密码</td><td class="ok">已覆盖</td></tr>
+        <tr><td>点按设备名称弹出设置窗口</td><td>联机后主界面「设备名称」行与设置面板入口均可打开「设置录音卡的名字」弹层（同时只显示一层遮罩）</td><td class="ok">已覆盖</td></tr>
+        <tr><td>设备名称校验</td><td>字母 / 数字 / 短横线 -，2～12 位（协议下限 2）；实时显示 n/12 计数与错误原因，非法时禁止保存，组帧前再次校验且失败不发帧；含 - 时橙色兼容提示 + 二次确认</td><td class="ok">已覆盖</td></tr>
+        <tr><td>复位设备名字</td><td>弹层内独立「复位设备名字」按钮，先弹确认框，再下发 0-64 并按 0-65 的 STATE 判定成败；成功清除本机名称缓存</td><td class="ok">已覆盖</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h2>四、本次界面精简清单</h2>
+  <h2>八、本次界面精简清单</h2>
   <div class="changes">
     <div class="change">
       <h3>移除（主界面）</h3>
@@ -395,7 +608,7 @@
         <li><span class="del">搜索按钮 / 设备列表</span> → 自动搜索连接</li>
         <li><span class="del">自动授权开关</span> → 按前缀自动判断</li>
         <li><span class="del">AuthKey 输入框 / 重新授权</span> → 后台自动完成</li>
-        <li><span class="del">断开按钮</span> → 移除</li>
+        <li><span class="del">断开按钮（旧版常驻主界面）</span> → v5.2 <b>重新引入</b>：仅联机后出现，且带「主动断开暂停重连」语义</li>
         <li><span class="del">立即刷新 / 复位配置</span> → 5s 自动轮询</li>
         <li><span class="del">通信日志卡片</span> → 移除</li>
         <li><span class="del">缓存密码勾选行</span> → 隐藏</li>
@@ -405,7 +618,7 @@
       <h3>保留 / 调整</h3>
       <ul>
         <li>固定参数（SN/固件版本/容量）归入设备名称卡片，仅连接后读取一次</li>
-        <li>设备状态 4 项变化参数：电量/剩余容量/录音/增益，「图标 + 信息」横向一排；剩余容量显示百分比</li>
+        <li>设备状态 4 项变化参数：电量/剩余容量/录音/增益，「图标 + 信息」横向一排；剩余容量显示百分比；「录音」项可点按切换开始/结束</li>
         <li>设备状态卡不再显示 SN、固件号与容量绝对值</li>
         <li>移除「免授权」描述、连接时间、「每 5s 自动刷新」与「最近检测」时间行</li>
         <li>WiFi 单卡片：已连接 [更改] / 未连接 [设置]，均进同一设置页</li>
@@ -423,22 +636,43 @@
         <li>断开连接自动返回搜索页并重连</li>
         <li>WiFi 卡片「更改/设置」双入口 → 同一设置页</li>
         <li>设置面板改为底部弹层</li>
-        <li>失败自动重试（不打断用户）</li>
+        <li>「录音」状态卡片可点按切换：未录音 → 3-1 开始录音；录音中/已暂停 → 3-3 结束并保存；以 3-19 真实状态判定成功</li>
+        <li>录音控制应答显式映射：兼容 3-2/3-4 标准应答、旧版 3-0、主动上报 3-1/3/5/7 与仅含 TYPE 的 ACK；等待超时改由状态查询确认</li>
+        <li>设备主动上报 3-1/3/5/7 时实时同步录音状态与动作提示</li>
+        <li>搜索按广播指纹匹配，置信度优先于信号强度；扫描日志输出指纹统计与诊断候选</li>
+        <li>设置页内新增「查看通信日志（排障）」：环形缓冲 400 条、日志分级（关键 [录音卡] / 轮询帧 [录音卡·帧]）、默认仅看关键并可切换全部帧、★ 标记录音控制链路、复制按时间正序</li>
+        <li>设备名称卡片新增「设备名称」标签与可点按的「修改 ›」入口；设置面板顶部新增同名入口行</li>
+        <li>新增屏 ④「设置录音卡的名字」弹层：当前名称、新名称输入（maxlength 12）、n/12 计数、实时校验错误 / 短横线兼容提示、保存名称、复位设备名字</li>
+        <li>协议层新增 0-60/0-61 设置与 0-64/0-65 复位：NAMELEN 小端 + ASCII 组帧、组帧前校验失败不发帧、显式应答映射、STATE 结果码解析</li>
+        <li>自定义名称按 deviceId 缓存（recorder_device_name_v1），设置成功即刷新界面；复位成功清缓存；设备名命令全链路写入 ★ 通信日志</li>
+        <li>设备卡片「已连接」徽标下与设置面板底部各新增一个「断开连接」入口，共用 <code>disconnectDevice()</code> 二次确认流程</li>
+        <li>新增屏 ⑤「主动断开后搜索页」：标题「已断开连接」、雷达动效暂停、隐藏扫描轮次与进度、显示「重新连接」按钮</li>
+        <li>页面实例 <code>userDisconnected</code> + 视图 <code>disconnected</code> 区分主动断开 / 被动掉线；<code>handleDisconnect()</code> 按标记分支，<code>afterConnected()</code> 成功后清标记，<code>startPoll()</code> 增加断连守卫</li>
+        <li>断开 / 重新连接动作写入 ★ 通信日志；被动掉线仍无限自动重试，<b>仅搜索失败与被动掉线</b>保持无按钮</li>
+        <li>搜索失败自动重试（不打断用户）；<b>用户主动断开时暂停重试</b>，等待手动「重新连接」</li>
       </ul>
     </div>
   </div>
 
-  <h2>五、待确认问题</h2>
+  <h2>九、待确认问题</h2>
   <div class="qbox">
     <b>以下按默认假设设计，请确认或指出调整：</b>
     <ol>
-      <li>「配对设备」按现有 <b>匹配规则</b>理解（AE20 服务 或 L09/CB08/QS668/CAC10 前缀），连接匹配到的第 1 个；若需按微信「已配对」列表筛选，请说明。</li>
-      <li>搜索失败时设计为<b>无限自动重试</b>（不弹窗、无按钮）；如需「N 秒后提示并停止」请说明。</li>
-      <li>「断开自动返回搜索页」按 <b>BLE 连接断开事件</b>触发（含主动断开、信号丢失、异常断开）；重连仍取第 1 个匹配设备。</li>
+      <li>「已配对设备」指本地缓存 recorder_known_device_v2 中的 deviceId（成功连过一次后写入），并非微信系统「已配对」列表；它在连接顺序中优先级最高。若需改为读取系统配对列表，请说明。</li>
+      <li>微信小程序官方未暴露 AD Type 0x01 Flags：当前仅当 advertisData 为完整广播 TLV 时校验 0x06，不可见时不拦截（诊断日志标「Flags=不可见」）。若确需四项全部可见才允许连接，或发现目标机型 Flags 恒不可见，请说明以便调整。</li>
+      <li>厂商公司标识 0xD530 按 BLE 规范小端（字节 30 D5）解析，并兼容大端 D5 30；若真机抓包显示实际字节序或取值不同，请提供广播十六进制以便收紧判据。真机验证时请关注日志「扫描完成：… 广播指纹严格命中 N 个」与「首选设备：…」。</li>
+      <li>搜索失败时设计为<b>无限自动重试</b>（不弹窗、无按钮）；<b>唯一例外是用户主动断开</b>（暂停重试并出现「重新连接」按钮）。如需「N 秒后提示并停止」请说明。</li>
+      <li>「断开自动返回搜索页」现按<b>来源分流</b>：被动掉线（信号丢失 / 异常断开）由 <b>BLE 连接断开事件</b>触发，立即回搜索页自动重连；主动断开由按钮触发，回搜索页但暂停重连。两种情况下重连/重新连接仍取优先级最高的匹配设备（已配对 deviceId 优先）。</li>
       <li>缓存密码勾选项仅从<b>界面隐藏</b>，本地缓存仍用于自动填充；如需连云端缓存一并停用，请说明。</li>
       <li>background.png 已裁成圆形置于雷达中心（文案在其下方）；如需改为完整方图放文案上方，请说明。</li>
       <li>SN、固件版本、容量（总容量）在<b>连接成功时各读取一次</b>；断线重连会重新读取。剩余容量百分比属变化参数，随 5s 轮询刷新。</li>
-      <li>通信日志卡片已移除；如需保留排障入口，可在设置页内加「查看日志」，请说明。</li>
+      <li>通信日志<b>仍不在主界面展示</b>；排障入口放在设置页内「查看通信日志」。高频轮询帧日志默认折叠以免刷屏（Console 用 [录音卡·帧] 前缀区分），密钥自动脱敏。若希望默认展开全部帧或自动上报日志，请说明。</li>
+      <li>录音控制已默认兼容多种应答（3-2/3-4 标准、旧版 3-0、主动上报 3-1/3/5/7、仅含 TYPE 的 ACK），并以 3-19 真实状态为最终判据。真机请点按录音卡片后到「设置 / 更改 → 查看通信日志（排障）→ 复制」，把 3 条 <b>★</b> 开头的行（下发 / 应答 / 结果）发回，即可确认固件实际返回的 CMD 并收紧兼容集合。<b>已暂停</b>态点按仍直接下发 3-3「结束并保存」；若固件要求先 3-7 继续，请说明。</li>
+      <li><b>需求与协议的字符集冲突（重要）：</b>需求要求「字母 / 数字 / 短横线 -，12 字符以内」，但协议文档 V1.0「坑清单 #7」明确固件正则为 <code>[A-Za-z0-9]{2,16}</code>，<code>L09-Demo</code> 会被设备拒绝。当前按<b>需求</b>放开短横线，同时在界面给出橙色提示并在下发前二次确认；实操建议优先使用纯字母数字名称。若固件已升级支持短横线，请提供说明书或抓包结果以便去掉确认框；若需严格以固件为准，可把校验收紧为 <code>[A-Za-z0-9]{2,12}</code>。</li>
+      <li>长度下限取 <b>2</b>（沿用协议「1 字符拒绝」），上限取 <b>12</b>（需求）；协议允许到 16 字符。若需求「12 个字符以内」包含 1 字符，或希望放宽到 16，请说明。</li>
+      <li>复位后<b>出厂默认名称未知</b>，微信侧没有读取 GAP 设备名的接口，当前界面暂显「录音卡」，断线重连扫描广播后自动刷新。若希望复位后立即触发一次重新扫描以刷新名称，请说明。</li>
+      <li>设备名应答按 0-61 / 0-65 显式配对；若真机实际返回其它 CMD 或只回 TYPE-only ACK，请到「查看通信日志 → 复制」把 ★ 开头的 3 行发回，以收紧应答集合。</li>
+      <li><b>主动断开后默认暂停自动重连（v5.2 新增假设，重要）：</b>断开后立刻被自动搜回会让按钮失去意义，因此停留在搜索页屏 ⑤ 并出现「重新连接」，点按后才恢复自动搜索连接。若希望「断开后延时 N 秒自动重连」「断开即退出小程序」或「断开后同时清除已配对 deviceId / 自定义设备名缓存」，请说明。<b>被动掉线仍保持无限自动重试</b>；当前断开不会清除 <code>recorder_known_device_v2</code> 与 <code>recorder_device_name_v1</code>，重新连接后仍按已配对设备优先。</li>
     </ol>
   </div>
 
